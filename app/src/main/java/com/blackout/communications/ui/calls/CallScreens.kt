@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.MicOff
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.SwapVert
@@ -223,9 +225,13 @@ fun InCallScreen(
     recording: Boolean,
     onToggleRecord: () -> Unit,
     onAddCall: () -> Unit,
+    note: String,
+    onNote: (String) -> Unit,
+    noteStart: Long,
     recordingNote: String? = null,
 ) {
     var showKeypad by remember { mutableStateOf(false) }
+    var showNote by remember { mutableStateOf(false) }
     var showManage by remember { mutableStateOf(false) }
     val other = calls.firstOrNull { it.call != main.call }
     val muted = audio?.isMuted == true
@@ -264,6 +270,26 @@ fun InCallScreen(
 
             Spacer(Modifier.weight(1f))
 
+            if (showNote) {
+                Column(
+                    Modifier.padding(horizontal = 24.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(AppColors.Card).padding(12.dp),
+                ) {
+                    Text(com.blackout.communications.calls.CallNote.stamp(noteStart), color = AppColors.SubText, fontSize = 12.sp)
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = note,
+                        onValueChange = onNote,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = AppColors.Text, fontSize = 15.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(AppColors.Text),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp, max = 140.dp).padding(top = 6.dp),
+                        decorationBox = { inner ->
+                            if (note.isEmpty()) Text("Type a note. It opens in Notes when the call ends.", color = AppColors.SubText, fontSize = 15.sp)
+                            inner()
+                        },
+                    )
+                }
+            }
+
             if (showKeypad) {
                 InCallKeypad(onDigit = { CallManager.playDtmf(main.call, it) }, onHide = { showKeypad = false })
             } else {
@@ -282,6 +308,7 @@ fun InCallScreen(
                     add(CallButton("Add call", Icons.Outlined.PersonAddAlt, onClick = onAddCall))
                     add(CallButton("Switch", Icons.Outlined.SwapVert, enabled = other != null || main.canSwapConference) { CallManager.swap() })
                     add(CallButton("Merge", Icons.Filled.CallMerge, enabled = other != null || main.canMergeConference) { CallManager.merge() })
+                    add(CallButton("Notes", Icons.Outlined.EditNote, active = showNote || note.isNotBlank()) { showNote = !showNote })
                     add(CallButton("Record", Icons.Filled.FiberManualRecord, active = recording, tint = AppColors.Missed, onClick = onToggleRecord))
                     if (main.isConference) add(CallButton("Manage", Icons.Outlined.Groups) { showManage = true })
                 }

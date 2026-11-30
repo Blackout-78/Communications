@@ -9,6 +9,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blackout.communications.CommunicationsApp
 import com.blackout.communications.MainActivity
@@ -42,10 +49,30 @@ class CallActivity : ComponentActivity() {
                     if (recording != null && !bothSides && prefs.speakerWhenRecording) CallManager.setRoute(CallAudioState.ROUTE_SPEAKER)
                 }
 
-                LaunchedEffect(calls.isEmpty()) { if (calls.isEmpty()) finish() }
-
                 val ringing = calls.firstOrNull { it.isRinging }
                 val main = calls.firstOrNull { it.isActive } ?: calls.firstOrNull { it.isDialing } ?: calls.firstOrNull()
+
+                // The note typed during the call, and who and when it belongs to.
+                var note by rememberSaveable { mutableStateOf("") }
+                var noteName by rememberSaveable { mutableStateOf("") }
+                var noteNumber by rememberSaveable { mutableStateOf("") }
+                var noteStart by rememberSaveable { mutableLongStateOf(0L) }
+                LaunchedEffect(main?.name, main?.number, main?.connectTime) {
+                    val m = main ?: return@LaunchedEffect
+                    noteName = m.name
+                    noteNumber = m.number
+                    if (m.connectTime > 0) noteStart = m.connectTime else if (noteStart == 0L) noteStart = System.currentTimeMillis()
+                }
+
+                // When the call is over, a typed note goes to the Notes app.
+                LaunchedEffect(calls.isEmpty()) {
+                    if (!calls.isEmpty()) return@LaunchedEffect
+                    if (note.isNotBlank() && !CallNote.openInNotes(this@CallActivity, noteName, noteNumber, noteStart, System.currentTimeMillis(), note)) {
+                        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("call note", note))
+                        Toast.makeText(this@CallActivity, "Notes app isn't installed. Your note was copied.", Toast.LENGTH_LONG).show()
+                    }
+                    finish()
+                }
 
                 // Turn the screen off when the phone is held to your ear (not on speaker).
                 val onSpeaker = audio?.route == CallAudioState.ROUTE_SPEAKER
@@ -74,6 +101,9 @@ class CallActivity : ComponentActivity() {
                         main = main,
                         audio = audio,
                         recording = recording != null,
+                        note = note,
+                        onNote = { note = it },
+                        noteStart = noteStart,
                         recordingNote = when {
                             recording == null || bothSides -> null
                             audio?.route == CallAudioState.ROUTE_SPEAKER -> null

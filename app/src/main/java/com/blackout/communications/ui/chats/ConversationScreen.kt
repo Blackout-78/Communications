@@ -244,7 +244,7 @@ fun ConversationScreen(
                                         Messenger.retrySms(context, item.m.id, address, item.m.body)
                                     }
                                 },
-                                onLongClick = { messageMenu = item.m },
+                                onLongClick = { if (item.m.body.isBlank() || item.m.images.isNotEmpty() || item.m.videos.isNotEmpty()) messageMenu = item.m },
                             ),
                         )
                     }
@@ -538,7 +538,12 @@ private fun SelectableBody(body: String, text: androidx.compose.ui.text.Annotate
     }
     val hasNumber = remember(body) { com.blackout.communications.findPhoneNumber(body) != null }
     Box(modifier) {
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalTextToolbar provides toolbar) {
+        val bright = Color(0xFF4DA3FF)
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalTextToolbar provides toolbar,
+            androidx.compose.foundation.text.selection.LocalTextSelectionColors provides
+                androidx.compose.foundation.text.selection.TextSelectionColors(handleColor = bright, backgroundColor = bright.copy(alpha = 0.55f)),
+        ) {
             androidx.compose.foundation.text.selection.SelectionContainer {
                 Text(text, color = color, fontSize = 15.sp, lineHeight = 21.sp)
             }

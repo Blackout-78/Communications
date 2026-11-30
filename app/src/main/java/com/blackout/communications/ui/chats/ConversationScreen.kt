@@ -237,6 +237,7 @@ fun ConversationScreen(
                             item.m,
                             onImageClick = { viewing = it },
                             onVideoClick = { playing = it },
+                            onMore = { messageMenu = item.m },
                             modifier = Modifier.combinedClickable(
                                 onClick = {
                                     if (item.m.status == ChatMessage.Status.Failed && !item.m.isMms && address != null) {
@@ -323,15 +324,6 @@ fun ConversationScreen(
                         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("message", m.body))
                         messageMenu = null
                     }.padding(vertical = 12.dp))
-                    com.blackout.communications.findPhoneNumber(m.body)?.let { phone ->
-                        Row(Modifier.fillMaxWidth().clickable {
-                            com.blackout.communications.calls.Phone.call(context, phone)
-                            messageMenu = null
-                        }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Phone, null, modifier = Modifier.size(18.dp))
-                            Text("Call number", fontSize = 16.sp, modifier = Modifier.padding(start = 8.dp))
-                        }
-                    }
                     if (m.images.isNotEmpty()) Text(if (m.images.size > 1) "Save ${m.images.size} pictures" else "Save picture", fontSize = 16.sp, modifier = Modifier.fillMaxWidth().clickable {
                         m.images.forEach { savePicture(it) }
                         messageMenu = null
@@ -472,7 +464,7 @@ private fun dayLabel(time: Long): String {
 }
 
 @Composable
-private fun MessageBubble(m: ChatMessage, onImageClick: (Uri) -> Unit, onVideoClick: (Uri) -> Unit, modifier: Modifier) {
+private fun MessageBubble(m: ChatMessage, onImageClick: (Uri) -> Unit, onVideoClick: (Uri) -> Unit, onMore: () -> Unit, modifier: Modifier) {
     val mine = m.outgoing
     val hasMedia = m.images.isNotEmpty() || m.videos.isNotEmpty()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
@@ -492,7 +484,7 @@ private fun MessageBubble(m: ChatMessage, onImageClick: (Uri) -> Unit, onVideoCl
             }
             if (m.body.isNotBlank()) {
                 val textColor = AppColors.onColor(if (mine) AppColors.MyBubble else AppColors.TheirBubble)
-                Text(linkify(m.body, textColor), color = textColor, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(horizontal = if (hasMedia) 8.dp else 0.dp))
+                SelectableBody(m.body, linkify(m.body, textColor), textColor, Modifier.padding(horizontal = if (hasMedia) 8.dp else 0.dp), onMore)
             }
             val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(m.date))
             val status = when (m.status) {
@@ -511,6 +503,74 @@ private fun MessageBubble(m: ChatMessage, onImageClick: (Uri) -> Unit, onVideoCl
                 },
                 modifier = Modifier.align(Alignment.End).padding(horizontal = if (hasMedia) 8.dp else 0.dp),
             )
+        }
+    }
+}
+
+/** Message text you can highlight. A bar over the highlight offers Copy, Call (if the message has a number) and More. */
+@Composable
+private fun SelectableBody(body: String, text: androidx.compose.ui.text.AnnotatedString, color: Color, modifier: Modifier, onMore: () -> Unit) {
+    val context = LocalContext.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var barRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var copySelection by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val toolbar = remember {
+        object : androidx.compose.ui.platform.TextToolbar {
+            override val status: androidx.compose.ui.platform.TextToolbarStatus
+                get() = if (barRect != null) androidx.compose.ui.platform.TextToolbarStatus.Shown else androidx.compose.ui.platform.TextToolbarStatus.Hidden
+
+            override fun showMenu(
+                rect: androidx.compose.ui.geometry.Rect,
+                onCopyRequested: (() -> Unit)?,
+                onPasteRequested: (() -> Unit)?,
+                onCutRequested: (() -> Unit)?,
+                onSelectAllRequested: (() -> Unit)?,
+            ) {
+                barRect = rect
+                copySelection = onCopyRequested
+            }
+
+            override fun hide() {
+                barRect = null
+                copySelection = null
+            }
+        }
+    }
+    val hasNumber = remember(body) { com.blackout.communications.findPhoneNumber(body) != null }
+    Box(modifier) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalTextToolbar provides toolbar) {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(text, color = color, fontSize = 15.sp, lineHeight = 21.sp)
+            }
+        }
+        barRect?.let { r ->
+            androidx.compose.ui.window.Popup(
+                alignment = Alignment.TopStart,
+                offset = androidx.compose.ui.unit.IntOffset(r.left.toInt(), r.top.toInt() - with(density) { 48.dp.roundToPx() }),
+            ) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(12.dp)).background(AppColors.Card).padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Copy", color = AppColors.Text, fontSize = 14.sp, modifier = Modifier.clickable {
+                        copySelection?.invoke()
+                        barRect = null
+                    }.padding(horizontal = 10.dp, vertical = 12.dp))
+                    if (hasNumber) Text("Call", color = Color(0xFF4ADE80), fontSize = 14.sp, modifier = Modifier.clickable {
+                        copySelection?.invoke()
+                        barRect = null
+                        val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
+                        val selected = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                        val phone = com.blackout.communications.findPhoneNumber(selected)
+                        if (phone != null) com.blackout.communications.calls.Phone.call(context, phone)
+                        else Toast.makeText(context, "Highlight a phone number to call", Toast.LENGTH_SHORT).show()
+                    }.padding(horizontal = 10.dp, vertical = 12.dp))
+                    Text("More", color = AppColors.SubText, fontSize = 14.sp, modifier = Modifier.clickable {
+                        barRect = null
+                        onMore()
+                    }.padding(horizontal = 10.dp, vertical = 12.dp))
+                }
+            }
         }
     }
 }

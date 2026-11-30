@@ -325,12 +325,11 @@ fun ConversationScreen(
                     }.padding(vertical = 12.dp))
                     com.blackout.communications.findPhoneNumber(m.body)?.let { phone ->
                         Row(Modifier.fillMaxWidth().clickable {
-                            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("number", phone))
-                            Toast.makeText(context, "Number copied", Toast.LENGTH_SHORT).show()
+                            com.blackout.communications.calls.Phone.call(context, phone)
                             messageMenu = null
                         }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Phone, null, modifier = Modifier.size(18.dp))
-                            Text("Copy number", fontSize = 16.sp, modifier = Modifier.padding(start = 8.dp))
+                            Text("Call number", fontSize = 16.sp, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                     if (m.images.isNotEmpty()) Text(if (m.images.size > 1) "Save ${m.images.size} pictures" else "Save picture", fontSize = 16.sp, modifier = Modifier.fillMaxWidth().clickable {

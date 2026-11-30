@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Voicemail
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -118,7 +119,17 @@ fun DialpadScreen(contactsVm: ContactsViewModel, initial: String, onBack: () -> 
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(Modifier.size(56.dp))
+            Box(
+                Modifier.size(56.dp).clip(CircleShape)
+                    .combinedClickable(onClick = {
+                        val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+                        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                        val phone = com.blackout.communications.findPhoneNumber(text)
+                        if (phone != null) number = phone else Toast.makeText(context, "No number found", Toast.LENGTH_SHORT).show()
+                    })
+                    .semantics { contentDescription = "Paste number" },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Outlined.ContentPaste, null, tint = AppColors.SubText) }
             Box(
                 Modifier.size(76.dp).clip(CircleShape).background(Color(0xFF16A34A))
                     .combinedClickable(onClick = { Phone.call(context, number) })

@@ -1,5 +1,7 @@
 # Communications
 
+![Communications mockup](https://raw.githubusercontent.com/Blackout-78/Communications/main/docs/mockups/android.png)
+
 An Android-only app for your **contacts, calls and texts**, fully offline and private.
 
 - **No internet permission.** Android itself blocks the app from going online.

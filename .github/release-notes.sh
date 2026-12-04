@@ -32,4 +32,10 @@ if [ -z "$notes" ]; then
 fi
 
 printf "What's new:\n%s\n" "$notes"
-printf "\nMockup:\n![Communications mockup](https://raw.githubusercontent.com/%s/main/docs/mockups/android.png)\n" "${GITHUB_REPOSITORY:-Blackout-78/Communications}"
+repo="${GITHUB_REPOSITORY:-Blackout-78/Communications}"
+printf "\nMockup:\n![Communications mockup](https://raw.githubusercontent.com/%s/main/docs/mockups/android.png)\n" "$repo"
+# Mockups added or updated in this release are shown too.
+git diff --name-only "${prev:+$prev}" HEAD -- 'docs/mockups/*.png' 2>/dev/null | { grep -v '/android.png$' || true; } | while read -r f; do
+  name=$(basename "$f" .png | tr '-' ' ')
+  printf "\nUpdated mockup (%s):\n![%s](https://raw.githubusercontent.com/%s/main/%s)\n" "$name" "$name" "$repo" "$f"
+done

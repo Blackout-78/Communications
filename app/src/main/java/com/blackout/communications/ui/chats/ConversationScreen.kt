@@ -154,6 +154,19 @@ fun ConversationScreen(
     val shown = messages + pending.filterNot { saved(it) }
     LaunchedEffect(messages) { pending.removeAll { saved(it) } }
     val attachments = remember { mutableStateListOf<Uri>().apply { addAll(initialAttachments.take(5)) } }
+    var bluf by remember { mutableStateOf<com.blackout.communications.chats.BlufCheck.Result?>(null) }
+    fun send(body: String) {
+        val to = addresses.singleOrNull() ?: return
+        pending += ChatMessage(
+            id = -System.nanoTime(), isMms = attachments.isNotEmpty(), outgoing = true, body = body.trim(),
+            date = System.currentTimeMillis(), status = ChatMessage.Status.Sending, images = attachments.toList(), from = null,
+        )
+        if (attachments.isNotEmpty()) Messenger.sendPictures(context, to, body.trim(), attachments.toList(), threadId)
+        else Messenger.sendText(context, to, body.trim(), threadId)
+        text = ""
+        attachments.clear()
+        bluf = null
+    }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
@@ -274,6 +287,31 @@ fun ConversationScreen(
                 }
             }
 
+            // BLUF Check card: what's missing and a suggested reorder. Nothing changes without your OK.
+            bluf?.let { r ->
+                Column(
+                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .background(AppColors.Card).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("BLUF Check", fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    r.flags.forEach { f ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFFB347)))
+                            Text(f, fontSize = 13.sp)
+                        }
+                    }
+                    Text("SUGGESTED", fontSize = 11.sp, color = AppColors.SubText, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Text(r.suggestion, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(AppColors.Background).padding(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.Button(onClick = { send(r.suggestion) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp), shape = RoundedCornerShape(4.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = AppColors.Accent, contentColor = AppColors.onColor(AppColors.Accent))) { Text("Use suggestion", fontSize = 13.sp) }
+                        androidx.compose.material3.OutlinedButton(onClick = { send(text) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp), shape = RoundedCornerShape(4.dp)) { Text("Send as is", fontSize = 13.sp, color = AppColors.Text) }
+                        androidx.compose.material3.OutlinedButton(onClick = { bluf = null }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp), shape = RoundedCornerShape(4.dp)) { Text("Edit", fontSize = 13.sp, color = AppColors.Text) }
+                    }
+                }
+            }
+
             // Message bar
             if (addresses.size > 1) {
                 Text(
@@ -310,15 +348,12 @@ fun ConversationScreen(
                     Box(
                         Modifier.size(44.dp).clip(CircleShape).background(if (canSend) AppColors.Accent else AppColors.Card)
                             .clickable(enabled = canSend) {
-                                val to = address ?: return@clickable
-                                pending += ChatMessage(
-                                    id = -System.nanoTime(), isMms = attachments.isNotEmpty(), outgoing = true, body = text.trim(),
-                                    date = System.currentTimeMillis(), status = ChatMessage.Status.Sending, images = attachments.toList(), from = null,
-                                )
-                                if (attachments.isNotEmpty()) Messenger.sendPictures(context, to, text.trim(), attachments.toList(), threadId)
-                                else Messenger.sendText(context, to, text.trim(), threadId)
-                                text = ""
-                                attachments.clear()
+                                // BLUF Check: texts only; short or well-ordered texts send at once.
+                                if (attachments.isEmpty() && app.chatPrefs.blufCheck) {
+                                    val r = com.blackout.communications.chats.BlufCheck.check(text)
+                                    if (!r.passed) { bluf = r; return@clickable }
+                                }
+                                send(text)
                             },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = Color.White, modifier = Modifier.size(20.dp)) }

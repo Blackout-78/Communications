@@ -39,11 +39,6 @@ class ChatPrefs(private val context: Context) {
     fun toggleMute(id: Long) = save(_state.value.let { it.copy(muted = if (id in it.muted) it.muted - id else it.muted + id) })
     fun isMuted(id: Long) = id in _state.value.muted
 
-    /** BLUF Check before Send (on unless you turn it off in Settings › Chats). */
-    var blufCheck: Boolean
-        get() = prefs.getBoolean("bluf_check", true)
-        set(on) { prefs.edit().putBoolean("bluf_check", on).apply() }
-
     suspend fun setWallpaper(id: Long, uri: Uri?) {
         val dir = File(context.filesDir, "wallpapers").apply { mkdirs() }
         val file = File(dir, "thread_$id.jpg")

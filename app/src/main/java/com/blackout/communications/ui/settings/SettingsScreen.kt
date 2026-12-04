@@ -292,17 +292,6 @@ fun SettingsScreen(
                 }
             }
             Divider()
-            val chatPrefs = (context.applicationContext as com.blackout.communications.CommunicationsApp).chatPrefs
-            var bluf by remember { mutableStateOf(chatPrefs.blufCheck) }
-            Row(Modifier.fillMaxWidth().clickable { bluf = !bluf; chatPrefs.blufCheck = bluf }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("BLUF Check", fontSize = 15.sp)
-                    Text("Before a text sends, checks for a bottom line first and a clear ask. You choose: use the suggestion or send as is.", fontSize = 12.sp, color = AppColors.SubText)
-                }
-                androidx.compose.material3.Switch(checked = bluf, onCheckedChange = { bluf = it; chatPrefs.blufCheck = it },
-                    colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = AppColors.Accent))
-            }
-            Divider()
             Row1("Message check", null, "Is everything set so texts reach you?") { checkDialog = true }
         }
 

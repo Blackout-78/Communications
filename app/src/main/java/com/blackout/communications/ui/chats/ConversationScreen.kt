@@ -108,6 +108,7 @@ fun ConversationScreen(
     onBack: (() -> Unit)?,
     onOpenProfile: (Long) -> Unit,
     initialText: String = "",
+    initialAttachments: List<Uri> = emptyList(),
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as CommunicationsApp
@@ -152,7 +153,7 @@ fun ConversationScreen(
     fun saved(p: ChatMessage) = messages.any { m -> m.outgoing && m.body == p.body && m.date >= p.date - 10_000 && m.images.size == p.images.size }
     val shown = messages + pending.filterNot { saved(it) }
     LaunchedEffect(messages) { pending.removeAll { saved(it) } }
-    val attachments = remember { mutableStateListOf<Uri>() }
+    val attachments = remember { mutableStateListOf<Uri>().apply { addAll(initialAttachments.take(5)) } }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
@@ -174,6 +175,12 @@ fun ConversationScreen(
     }
 
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
+        attachments.addAll(uris.take(5 - attachments.size))
+    }
+    val pickFromApp = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data ?: return@rememberLauncherForActivityResult
+        val clip = data.clipData
+        val uris = if (clip != null) (0 until clip.itemCount).map { clip.getItemAt(it).uri } else listOfNotNull(data.data)
         attachments.addAll(uris.take(5 - attachments.size))
     }
     val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -277,7 +284,13 @@ fun ConversationScreen(
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         Modifier.size(44.dp).clip(CircleShape).background(AppColors.Card)
-                            .clickable { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            .clickable {
+                                // Ask the phone's picture apps (your Gallery included); fall back to the built-in picker.
+                                val pick = android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+                                    .setType("image/*").putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true)
+                                if (pick.resolveActivity(context.packageManager) != null) pickFromApp.launch(pick)
+                                else pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Outlined.AttachFile, "Attach pictures", tint = AppColors.SubText) }
                     Box(

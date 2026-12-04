@@ -21,6 +21,8 @@ sealed interface LaunchRequest {
     data class Thread(val id: Long) : LaunchRequest
     data class Compose(val address: String, val text: String) : LaunchRequest
     data class Contact(val id: Long) : LaunchRequest
+    /** Pictures shared from another app (Gallery, Files...): pick a chat to send them to. */
+    data class Share(val pictures: List<android.net.Uri>, val text: String) : LaunchRequest
     data object Backup : LaunchRequest
     /** Opened from the Contacts, Messages or Call Log icon. */
     data class OpenTab(val tab: String) : LaunchRequest
@@ -58,6 +60,7 @@ class MainActivity : ComponentActivity() {
         val data = intent.data
         val scheme = data?.scheme
         val alias = intent.component?.className.orEmpty()
+        sharedPictures(intent)?.let { request.value = it; return }
         request.value = when (intent.action) {
             Intent.ACTION_MAIN -> when {
                 alias.contains(".OpenContacts") -> LaunchRequest.OpenTab("Contacts")
@@ -82,6 +85,22 @@ class MainActivity : ComponentActivity() {
             }
             else -> null
         } ?: request.value
+    }
+
+    /** A picture share from another app's share menu, or null if this intent isn't one. */
+    private fun sharedPictures(intent: Intent): LaunchRequest.Share? {
+        if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return null
+        if (intent.data?.scheme != null || intent.type?.startsWith("image/") != true) return null
+        @Suppress("DEPRECATION")
+        val pictures: List<android.net.Uri> = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty()
+        } else {
+            listOfNotNull(intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM))
+        }
+        // Only shared files (content://). Never a path into this app's own private storage.
+        val safe = pictures.filter { it.scheme == "content" && it.authority?.startsWith(packageName) != true }.take(5)
+        if (safe.isEmpty()) return null
+        return LaunchRequest.Share(safe, intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
     }
 
     companion object {

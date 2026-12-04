@@ -97,8 +97,10 @@ sealed interface Screen {
     data object SpeedDial : Screen
     data object Blocked : Screen
     data object Recordings : Screen
-    data class Conversation(val threadId: Long, val text: String = "") : Screen
+    data class Conversation(val threadId: Long, val text: String = "", val shared: List<android.net.Uri> = emptyList()) : Screen
     data object NewMessage : Screen
+    /** Pictures shared from another app: pick who gets them. */
+    data class ShareTo(val pictures: List<android.net.Uri>, val text: String) : Screen
 }
 
 /**
@@ -157,14 +159,14 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
 
     /** Opens the conversation with a number inside Communications, or the current texting app until it's set up. */
-    fun openConversation(address: String, text: String = "") {
+    fun openConversation(address: String, text: String = "", shared: List<android.net.Uri> = emptyList()) {
         if (!Texting.isDefaultTextingApp(context)) {
             openMessage(context, address)
             return
         }
         scope.launch {
             val id = withContext(Dispatchers.IO) { MessageStore.threadId(context, address) }
-            stack.add(Screen.Conversation(id, text))
+            stack.add(Screen.Conversation(id, text, shared))
         }
     }
 
@@ -173,6 +175,7 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
             is LaunchRequest.Dial -> { stack.clear(); tab = Tab.Calls; stack.add(Screen.Dialpad(r.number)) }
             is LaunchRequest.Thread -> { stack.clear(); tab = Tab.Chats; stack.add(Screen.Conversation(r.id)) }
             is LaunchRequest.Compose -> { stack.clear(); tab = Tab.Chats; openConversation(r.address, r.text) }
+            is LaunchRequest.Share -> { stack.clear(); tab = Tab.Chats; stack.add(Screen.ShareTo(r.pictures, r.text)) }
             is LaunchRequest.Contact -> { stack.clear(); tab = Tab.Contacts; stack.add(Screen.Profile(r.id)) }
             LaunchRequest.Backup -> { stack.clear(); tab = Tab.Settings; backupFocus = true }
             is LaunchRequest.OpenTab -> { stack.clear(); tab = Tab.entries.firstOrNull { it.label == r.tab } ?: tab }
@@ -237,11 +240,17 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
                     onBack = { pop() },
                     onOpenProfile = { stack.add(Screen.Profile(it)) },
                     initialText = top.text,
+                    initialAttachments = top.shared,
                 )
                 Screen.NewMessage -> NewMessageScreen(
                     contactsVm = contactsVm,
                     onBack = { pop() },
                     onPick = { address -> pop(); openConversation(address) },
+                )
+                is Screen.ShareTo -> NewMessageScreen(
+                    contactsVm = contactsVm,
+                    onBack = { pop() },
+                    onPick = { address -> pop(); openConversation(address, top.text, top.pictures) },
                 )
                 null -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {

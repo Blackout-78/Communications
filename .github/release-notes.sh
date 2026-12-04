@@ -34,10 +34,10 @@ fi
 printf "What's new:\n%s\n" "$notes"
 repo="${GITHUB_REPOSITORY:-Blackout-78/Communications}"
 printf "\nMockup:\n![Communications mockup](https://raw.githubusercontent.com/%s/main/docs/mockups/android.png)\n" "$repo"
-# Mockups added or updated in this release are shown too.
-changed=""
-if [ "$range" != "HEAD" ]; then changed=$(git diff --name-only "$prev" HEAD -- 'docs/mockups/*.png' 2>/dev/null || true); fi
-printf '%s\n' "$changed" | { grep -v -e '/android.png$' -e '^$' || true; } | while read -r f; do
+# The feature mockups in docs/mockups are shown too, so each release shows how the app looks now.
+for f in docs/mockups/*.png; do
+  [ -e "$f" ] || continue
+  [ "$(basename "$f")" = "android.png" ] && continue
   name=$(basename "$f" .png | tr '-' ' ')
-  printf "\nUpdated mockup (%s):\n![%s](https://raw.githubusercontent.com/%s/main/%s)\n" "$name" "$name" "$repo" "$f"
+  printf "\nMockup (%s):\n![%s](https://raw.githubusercontent.com/%s/main/%s)\n" "$name" "$name" "$repo" "$f"
 done

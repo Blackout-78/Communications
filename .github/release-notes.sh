@@ -35,7 +35,9 @@ printf "What's new:\n%s\n" "$notes"
 repo="${GITHUB_REPOSITORY:-Blackout-78/Communications}"
 printf "\nMockup:\n![Communications mockup](https://raw.githubusercontent.com/%s/main/docs/mockups/android.png)\n" "$repo"
 # Mockups added or updated in this release are shown too.
-git diff --name-only "${prev:+$prev}" HEAD -- 'docs/mockups/*.png' 2>/dev/null | { grep -v '/android.png$' || true; } | while read -r f; do
+changed=""
+if [ "$range" != "HEAD" ]; then changed=$(git diff --name-only "$prev" HEAD -- 'docs/mockups/*.png' 2>/dev/null || true); fi
+printf '%s\n' "$changed" | { grep -v -e '/android.png$' -e '^$' || true; } | while read -r f; do
   name=$(basename "$f" .png | tr '-' ' ')
   printf "\nUpdated mockup (%s):\n![%s](https://raw.githubusercontent.com/%s/main/%s)\n" "$name" "$name" "$repo" "$f"
 done

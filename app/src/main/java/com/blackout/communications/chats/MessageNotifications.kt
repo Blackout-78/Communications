@@ -30,14 +30,13 @@ import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.launch
 
 /**
- * Message notifications: reply from the notification, mark as read, and chat bubbles
- * that float over other apps (Android 11 and newer).
+ * Message notifications: the pop-down banner. It drops from the top over any app; reply, mark as read
+ * or open the chat from it. Pull its handle down for the last 3 texts; swipe it up to dismiss.
  */
-private class NotifLine(val body: String, val date: Long)
 
 object MessageNotifications {
     // Android keeps a channel's sound and vibration as first created, so changes need a new channel id.
-    private const val CHANNEL = "messages_v3"
+    const val CHANNEL = "messages_v3"
     private const val OLD_CHANNEL = "messages"
     private const val OLD_CHANNEL_V2 = "messages_v2"
     const val EXTRA_THREAD = "thread_id"
@@ -63,7 +62,6 @@ object MessageNotifications {
                 enableLights(true)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
                 setShowBadge(true)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)
             },
         )
     }
@@ -144,22 +142,23 @@ object MessageNotifications {
         if (ChatsState.openThread == threadId) return true // You're looking at it.
         channel(app)
         // Fast path for a plain text: two small queries instead of loading every thread and message.
-        val quick = if (textFrom != null) MessageStore.unreadTexts(app, threadId) else emptyList()
+        val quick = if (textFrom != null) MessageStore.recentTexts(app, threadId) else emptyList()
         val thread = if (quick.isNotEmpty()) null else MessageStore.threads(app).firstOrNull { it.id == threadId } ?: return false
         val address = (if (quick.isNotEmpty()) textFrom else thread?.addresses?.firstOrNull()) ?: return false
         val contact = app.contacts.findByNumber(address)
         val title = contact?.contact?.displayName?.ifBlank { null } ?: address
-        val unread = if (quick.isNotEmpty()) quick.map { (b, d) -> NotifLine(b, d) }
-        else MessageStore.messages(app, threadId).filter { !it.outgoing }.takeLast(maxOf(thread!!.unread, 1)).takeLast(6).map { NotifLine(it.body, it.date) }
-        if (unread.isEmpty()) return false
+        // Pop-down banner: shows the newest text; pull its handle down to see the last 3, both ways.
+        val lines = if (quick.isNotEmpty()) quick
+        else BannerLine.newest(MessageStore.messages(app, threadId).map { BannerLine(it.body, it.date, it.outgoing) })
+        if (lines.none { !it.mine }) return false
 
         val icon = IconCompat.createWithBitmap(avatarBitmap(title, contact))
         val sender = Person.Builder().setName(title).setKey(address).setIcon(icon).setImportant(contact != null).build()
         val me = Person.Builder().setName("You").build()
         val style = NotificationCompat.MessagingStyle(me)
-        unread.forEach { m -> style.addMessage(m.body.ifBlank { "Photo" }, m.date, sender) }
+        lines.forEach { m -> style.addMessage(m.body.ifBlank { "Photo" }, m.date, if (m.mine) null else sender) }
 
-        // A shortcut for the conversation lets Android show it as a bubble.
+        // A shortcut for the conversation keeps it in the phone's Conversations section.
         val shortcutId = "thread_$threadId"
         val open = Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_THREAD).putExtra(EXTRA_THREAD, threadId)
         runCatching {
@@ -196,6 +195,7 @@ object MessageNotifications {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             ),
         ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).setShowsUserInterface(false).build()
+        val openChat = NotificationCompat.Action.Builder(0, "Open chat", contentIntent).build()
 
         val builder = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_message)
@@ -204,9 +204,10 @@ object MessageNotifications {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
-            .setNumber(thread?.unread ?: unread.size)
+            .setNumber(thread?.unread ?: lines.count { !it.mine })
             .addAction(reply)
             .addAction(markRead)
+            .addAction(openChat)
             .setColor(AppColors.Accent.toArgb())
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE) // sender and text stay off the lock screen
             .setPublicVersion(publicVersion(app))
@@ -214,19 +215,6 @@ object MessageNotifications {
             .setDefaults(NotificationCompat.DEFAULT_ALL) // sound and buzz on older Android versions
             .setOnlyAlertOnce(false) // every new text makes a sound, even if the chat already had a notification
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val bubbleIntent = PendingIntent.getActivity(
-                app, threadId.toInt() + 2_000_000,
-                Intent(app, BubbleActivity::class.java).putExtra(EXTRA_THREAD, threadId),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-            )
-            builder.setBubbleMetadata(
-                NotificationCompat.BubbleMetadata.Builder(bubbleIntent, icon)
-                    .setDesiredHeight(640)
-                    .setSuppressNotification(false)
-                    .build(),
-            )
-        }
         try {
             NotificationManagerCompat.from(app).notify(threadId.toInt(), builder.build())
         } catch (e: SecurityException) {

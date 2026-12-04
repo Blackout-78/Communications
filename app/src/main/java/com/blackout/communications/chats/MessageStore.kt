@@ -99,6 +99,22 @@ object MessageStore {
         return out.reversed()
     }
 
+    /**
+     * Newest texts of one thread, both ways (oldest first), for the pop-down banner:
+     * body, date, and whether you sent it. Light query for notifications.
+     */
+    fun recentTexts(context: Context, threadId: Long, limit: Int = 3): List<BannerLine> {
+        val out = ArrayList<BannerLine>()
+        runCatching {
+            context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE),
+                "${Telephony.Sms.THREAD_ID} = ?",
+                arrayOf(threadId.toString()), "${Telephony.Sms.DATE} DESC LIMIT $limit",
+            )?.use { c -> while (c.moveToNext()) out += BannerLine(c.getString(0).orEmpty(), c.getLong(1), c.getInt(2) != Telephony.Sms.MESSAGE_TYPE_INBOX) }
+        }
+        return BannerLine.newest(out, limit)
+    }
+
     fun messages(context: Context, threadId: Long): List<ChatMessage> = loadMessages(context, threadId).also { ChatCache.messages[threadId] = it }
 
     /**

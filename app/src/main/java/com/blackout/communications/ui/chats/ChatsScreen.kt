@@ -142,7 +142,7 @@ fun ChatsScreen(
         when {
             !isDefault -> SetupCard(
                 "Make Communications your texting app",
-                "Then it can send and receive texts and picture messages, show chat bubbles over other apps, and stop texts from blocked numbers.",
+                "Then it can send and receive texts and picture messages, drop new texts down from the top over other apps, and stop texts from blocked numbers.",
                 "Set as texting app",
             ) {
                 val intent = Texting.requestRoleIntent(context)

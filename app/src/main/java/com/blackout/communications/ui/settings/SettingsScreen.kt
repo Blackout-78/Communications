@@ -1,7 +1,6 @@
 package com.blackout.communications.ui.settings
 
 import android.content.Intent
-import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -284,13 +283,13 @@ fun SettingsScreen(
 
         // ------------------------------------------------ 5. Chats
         Section("Chats") {
-            Row1("Chat bubbles", null, "Turn on \"All conversations can bubble\" in your phone's settings") {
-                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    Intent(Settings.ACTION_APP_NOTIFICATION_BUBBLE_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                } else {
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            Row1("Pop-down banner", null, "Keep \"Pop on screen\" on for Messages so new texts drop down from the top") {
+                val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, com.blackout.communications.chats.MessageNotifications.CHANNEL)
+                runCatching { context.startActivity(intent) }.onFailure {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
                 }
-                runCatching { context.startActivity(intent) }
             }
             Divider()
             Row1("Message check", null, "Is everything set so texts reach you?") { checkDialog = true }

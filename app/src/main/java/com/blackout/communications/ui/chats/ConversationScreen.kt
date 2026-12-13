@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -253,6 +254,7 @@ fun ConversationScreen(
                         is Item.Day -> Text(item.label, color = AppColors.SubText, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         is Item.Msg -> MessageBubble(
                             item.m,
+                            onRetry = { if (!item.m.isMms && address != null) Messenger.retrySms(context, item.m.id, address, item.m.body) },
                             onImageClick = { viewing = it },
                             onVideoClick = { playing = it },
                             onMore = { messageMenu = item.m },
@@ -480,15 +482,19 @@ private fun dayLabel(time: Long): String {
 }
 
 @Composable
-private fun MessageBubble(m: ChatMessage, onImageClick: (Uri) -> Unit, onVideoClick: (Uri) -> Unit, onMore: () -> Unit, modifier: Modifier) {
+private fun MessageBubble(m: ChatMessage, onRetry: () -> Unit, onImageClick: (Uri) -> Unit, onVideoClick: (Uri) -> Unit, onMore: () -> Unit, modifier: Modifier) {
     val mine = m.outgoing
     val hasMedia = m.images.isNotEmpty() || m.videos.isNotEmpty()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+    val failed = m.status == ChatMessage.Status.Failed
+    val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (mine) 18.dp else 4.dp, bottomEnd = if (mine) 4.dp else 18.dp)
+    val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(m.date))
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Column(
             modifier
                 .widthIn(max = 290.dp)
-                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (mine) 18.dp else 4.dp, bottomEnd = if (mine) 4.dp else 18.dp))
+                .clip(shape)
                 .background(if (mine) AppColors.MyBubble else AppColors.TheirBubble)
+                .then(if (failed) Modifier.border(2.dp, AppColors.Outgoing, shape) else Modifier)
                 .padding(horizontal = if (hasMedia) 6.dp else 14.dp, vertical = if (hasMedia) 6.dp else 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -502,25 +508,39 @@ private fun MessageBubble(m: ChatMessage, onImageClick: (Uri) -> Unit, onVideoCl
                 val textColor = AppColors.onColor(if (mine) AppColors.MyBubble else AppColors.TheirBubble)
                 SelectableBody(m.body, linkify(m.body, textColor), textColor, Modifier.padding(horizontal = if (hasMedia) 8.dp else 0.dp), onMore)
             }
-            val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(m.date))
-            val status = when (m.status) {
-                ChatMessage.Status.Received -> ""
-                ChatMessage.Status.Sending -> " · Sending…"
-                ChatMessage.Status.Sent -> " · Sent"
-                ChatMessage.Status.Delivered -> " · Delivered"
-                ChatMessage.Status.Failed -> " · Not sent, tap to retry"
-            }
-            Text(
-                time + status,
+            if (!mine) Text(
+                time,
                 fontSize = 11.sp,
-                color = when {
-                    m.status == ChatMessage.Status.Failed -> Color(0xFFFFD1D1)
-                    else -> AppColors.onColor(if (mine) AppColors.MyBubble else AppColors.TheirBubble).copy(alpha = 0.75f)
-                },
+                color = AppColors.onColor(AppColors.TheirBubble).copy(alpha = 0.75f),
                 modifier = Modifier.align(Alignment.End).padding(horizontal = if (hasMedia) 8.dp else 0.dp),
             )
         }
+        // Plain status word under your own texts: Sending, Sent, Delivered, Failed.
+        if (mine) {
+            val label = statusLabel(m.status, time)
+            val color = when (m.status) {
+                ChatMessage.Status.Delivered -> AppColors.Incoming
+                ChatMessage.Status.Failed -> AppColors.Outgoing
+                else -> AppColors.SubText
+            }
+            Text(
+                label,
+                fontSize = 12.sp,
+                fontWeight = if (failed || m.status == ChatMessage.Status.Delivered) FontWeight.SemiBold else FontWeight.Normal,
+                color = color,
+                modifier = if (failed) Modifier.clickable(onClickLabel = "Retry", onClick = onRetry).padding(vertical = 6.dp, horizontal = 4.dp) else Modifier.padding(horizontal = 4.dp),
+            )
+        }
     }
+}
+
+/** The words shown under a text you sent. */
+internal fun statusLabel(status: ChatMessage.Status, time: String): String = when (status) {
+    ChatMessage.Status.Received -> time
+    ChatMessage.Status.Sending -> "Sending…"
+    ChatMessage.Status.Sent -> "Sent · $time"
+    ChatMessage.Status.Delivered -> "Delivered · $time"
+    ChatMessage.Status.Failed -> "Failed — tap to retry"
 }
 
 /** Message text you can highlight. A bar over the highlight offers Copy, Call (if the message has a number) and More. */

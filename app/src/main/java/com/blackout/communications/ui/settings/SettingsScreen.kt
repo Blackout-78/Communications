@@ -31,6 +31,10 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
@@ -129,16 +133,31 @@ fun SettingsScreen(
         }
     }
 
+    // Five groups: the main list shows only these; tapping one opens its settings.
+    var group by rememberSaveable { mutableStateOf<String?>(if (scrollToBackup) "Backup" else null) }
+    LaunchedEffect(scrollToBackup) { if (scrollToBackup) group = "Backup" }
+    androidx.activity.compose.BackHandler(enabled = group != null) { group = null }
     val scroll = rememberScrollState()
-    // Opened from the backup reminder: jump to the Backup section.
-    LaunchedEffect(scrollToBackup, scroll.maxValue) {
-        if (scrollToBackup && scroll.maxValue > 0) scroll.animateScrollTo((scroll.maxValue * 0.8f).toInt())
-    }
+    LaunchedEffect(group) { scroll.scrollTo(0) }
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 12.dp)) {
-        Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 12.dp))
+        Row(Modifier.padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (group != null) IconButton(onClick = { group = null }) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to Settings")
+            }
+            Text(group ?: "Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp))
+        }
 
-        // ------------------------------------------------ 1. Appearance
-        Section("Appearance") {
+        if (group == null) {
+            InfoCard {
+                SettingsGroups.forEachIndexed { i, (name, summary) ->
+                    if (i > 0) Divider()
+                    GroupRow(name, summary) { group = name }
+                }
+            }
+        }
+
+        // ------------------------------------------------ Look
+        if (group == "Look") Section("Appearance") {
             Row1("Theme", a.theme.label) { themeDialog = true }
             Divider()
             CheckRow("Use same colors for all tabs", a.sameForAllTabs) { v -> update { it.copy(sameForAllTabs = v) } }
@@ -194,8 +213,7 @@ fun SettingsScreen(
             }
         }
 
-        // ------------------------------------------------ 2. App icon
-        Section("App icon") {
+        if (group == "Look") Section("App icon") {
             // Live preview of your icon, as it will look on the home screen.
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val preview = remember(a.iconStyle, a.iconColor, a.iconColor2) {
@@ -258,10 +276,10 @@ fun SettingsScreen(
         }
 
         // ------------------------------------------------ 3. General
-        Section("General") { Row1("Default tab on launch", a.startTab.label) { startDialog = true } }
+        if (group == "Look") Section("General") { Row1("Default tab on launch", a.startTab.label) { startDialog = true } }
 
         // ------------------------------------------------ Privacy
-        Section("Privacy") {
+        if (group == "Privacy") Section("Screen") {
             var guard by remember { mutableStateOf(ScreenGuard.isOn(context)) }
             Row(Modifier.fillMaxWidth().clickable { guard = !guard; ScreenGuard.set(context, guard) }.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = guard, onCheckedChange = { guard = it; ScreenGuard.set(context, it) }, colors = CheckboxDefaults.colors(checkedColor = AppColors.Accent))
@@ -273,7 +291,7 @@ fun SettingsScreen(
         }
 
         // ------------------------------------------------ 4. Calls
-        Section("Calls") {
+        if (group == "Calls") Section("Calls") {
             Row1("Call settings", null, "Unknown callers, decline with message, recording", onOpenCallSettings)
             Divider()
             Row1("Speed dial", null, "Hold a number on the dialpad to call", onOpenSpeedDial)
@@ -282,7 +300,7 @@ fun SettingsScreen(
         }
 
         // ------------------------------------------------ 5. Chats
-        Section("Chats") {
+        if (group == "Chats") Section("Chats") {
             Row1("Pop-down banner", null, "Keep \"Pop on screen\" on for Messages so new texts drop down from the top") {
                 val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -296,10 +314,10 @@ fun SettingsScreen(
         }
 
         // ------------------------------------------------ 6. Blocked numbers
-        Section("Blocked numbers") { Row1("Blocked list", null, "Blocks both calls and texts", onOpenBlocked) }
+        if (group == "Privacy") Section("Blocked numbers") { Row1("Blocked list", null, "Blocks both calls and texts", onOpenBlocked) }
 
         // ------------------------------------------------ 7. Backup
-        Section("Backup") {
+        if (group == "Backup") Section("Backup") {
             Row1("Backup folder", folderName ?: "Not chosen") { pickFolder.launch(null) }
             Divider()
             Row1(if (busy) "Working…" else "Back up now", null, "Contacts (.vcf), messages and call history") {
@@ -328,7 +346,7 @@ fun SettingsScreen(
         }
 
         // ------------------------------------------------ 8. About
-        Section("About") {
+        if (group == null) Section("About") {
             Row1("Open GitHub Releases", null, "Opens in your browser") { com.blackout.communications.Version.openReleases(context) }
             Divider()
             Text(com.blackout.communications.Version.full, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, top = 14.dp))
@@ -403,6 +421,26 @@ private fun themeColor(slot: ColorSlot): Color = when (slot) {
 }
 
 private fun Color.toArgbInt(): Int = android.graphics.Color.argb((alpha * 255).toInt(), (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
+
+/** The five Settings groups and what each holds. */
+internal val SettingsGroups = listOf(
+    "Look" to "Theme, colors, pictures, text size, app icon, start tab",
+    "Calls" to "Call settings, speed dial, call check",
+    "Chats" to "Pop-down banner, message check",
+    "Privacy" to "Screen protection, blocked numbers",
+    "Backup" to "Backup folder, back up now, import, reminder",
+)
+
+@Composable
+private fun GroupRow(name: String, summary: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Open $name", onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(summary, fontSize = 13.sp, color = AppColors.SubText)
+        }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = AppColors.SubText)
+    }
+}
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {

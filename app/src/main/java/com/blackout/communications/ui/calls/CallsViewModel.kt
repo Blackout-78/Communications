@@ -21,6 +21,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
+/** Missed calls newer than [seenAt]. */
+internal fun newMissedCount(calls: List<Pair<CallType, Long>>, seenAt: Long): Int =
+    calls.count { (type, date) -> type == CallType.Missed && date > seenAt }
+
 enum class CallType(val label: String) { Missed("Missed"), Incoming("Incoming"), Outgoing("Outgoing"), Voicemail("Sent to voicemail") }
 
 data class CallEntry(
@@ -55,6 +59,20 @@ class CallsViewModel(application: Application) : AndroidViewModel(application) {
                     (digits.isNotEmpty() && e.number.filter(Char::isDigit).contains(digits))
             }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val prefs = application.getSharedPreferences("calls_tab", android.content.Context.MODE_PRIVATE)
+    private val seenAt = MutableStateFlow(prefs.getLong("seen_at", System.currentTimeMillis()))
+
+    /** Missed calls since you last opened the Calls tab, for its badge. */
+    val newMissed: StateFlow<Int> = combine(raw, seenAt) { calls, seen -> newMissedCount(calls.map { it.type to it.date }, seen) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    /** Opening the Calls tab clears its badge. */
+    fun markSeen() {
+        val now = System.currentTimeMillis()
+        seenAt.value = now
+        prefs.edit().putLong("seen_at", now).apply()
+    }
 
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = refresh()

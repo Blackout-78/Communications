@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -106,6 +107,10 @@ class ChatsViewModel(application: Application) : AndroidViewModel(application) {
             group == null || r.contact?.contact?.groupName?.equals(group, ignoreCase = true) == true
         }.sortedWith(compareByDescending<ThreadRow> { it.pinned }.thenByDescending { it.thread.date })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Unread texts across all chats, for the badge on the Chats tab. */
+    val unreadTotal: StateFlow<Int> = threads.map { list -> list.sumOf { it.unread } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     private val handler = Handler(Looper.getMainLooper())
     private val observer = object : ContentObserver(handler) {

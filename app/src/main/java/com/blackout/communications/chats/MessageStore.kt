@@ -28,6 +28,8 @@ data class ChatThread(
     val snippet: String,
     val date: Long,
     val unread: Int,
+    /** True when the newest text in the chat failed to send. */
+    val lastFailed: Boolean = false,
 )
 
 /**
@@ -70,6 +72,15 @@ object MessageStore {
                 while (c.moveToNext()) unread.merge(c.getLong(0), 1, Int::plus)
             }
         }
+        // Newest failed text per chat; it marks the chat only if it is also the chat's newest message.
+        val failedAt = HashMap<Long, Long>()
+        runCatching {
+            cr.query(
+                Telephony.Sms.CONTENT_URI, arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.DATE),
+                "${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_FAILED} OR (${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_SENT} AND ${Telephony.Sms.STATUS} = ${Telephony.Sms.STATUS_FAILED})",
+                null, null,
+            )?.use { c -> while (c.moveToNext()) failedAt.merge(c.getLong(0), c.getLong(1), ::maxOf) }
+        }
         val out = ArrayList<ChatThread>()
         runCatching {
             cr.query(CONVERSATIONS, arrayOf("_id", "date", "message_count", "recipient_ids", "snippet", "has_attachment"), null, null, "date DESC")?.use { c ->
@@ -78,7 +89,7 @@ object MessageStore {
                     val ids = c.getString(3).orEmpty().split(" ").mapNotNull { it.toLongOrNull() }
                     val addresses = ids.mapNotNull { canonical[it] }.filter { it.isNotBlank() }
                     val snippet = c.getString(4).orEmpty().ifBlank { if (c.getInt(5) != 0) "Picture or video" else "" }
-                    out += ChatThread(c.getLong(0), addresses, snippet, c.getLong(1), unread[c.getLong(0)] ?: 0)
+                    out += ChatThread(c.getLong(0), addresses, snippet, c.getLong(1), unread[c.getLong(0)] ?: 0, failedAt[c.getLong(0)]?.let { it >= c.getLong(1) } == true)
                 }
             }
         }

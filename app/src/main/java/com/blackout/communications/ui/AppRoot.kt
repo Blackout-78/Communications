@@ -42,6 +42,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -185,6 +187,10 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
 
     BackHandler(enabled = stack.isNotEmpty()) { pop() }
 
+    val unreadTexts by chatsVm.unreadTotal.collectAsStateWithLifecycle()
+    val missedCalls by callsVm.newMissed.collectAsStateWithLifecycle()
+    LaunchedEffect(tab, missedCalls) { if (tab == Tab.Calls) callsVm.markSeen() }
+
     val contactsList by contactsVm.listState.collectAsStateWithLifecycle()
     val contactsGroups = contactsList.groups
 
@@ -286,7 +292,7 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
                             )
                         }
                     }
-                    TabBar(selected = tab, onSelect = { tab = it })
+                    TabBar(selected = tab, onSelect = { tab = it }, badges = mapOf(Tab.Chats to unreadTexts, Tab.Calls to missedCalls))
                 }
             }
         }
@@ -295,7 +301,7 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
 
 /** Dark rounded bar with an icon and a label for each tab. */
 @Composable
-private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
+private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, badges: Map<Tab, Int>) {
     Column {
     Text(
         com.blackout.communications.Version.tag, color = AppColors.SubText, fontSize = 10.sp,
@@ -320,10 +326,26 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
                     .widthIn(min = 64.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Tab) { onSelect(t) }
-                    .semantics { this.selected = active }
+                    .semantics { this.selected = active; if ((badges[t] ?: 0) > 0) stateDescription = "${badges[t]} new" }
                     .padding(vertical = 6.dp),
             ) {
-                Icon(t.icon, contentDescription = null, tint = color)
+                val count = badges[t] ?: 0
+                Box {
+                    Icon(t.icon, contentDescription = null, tint = color)
+                    // Blue = unread texts, orange = missed calls.
+                    if (count > 0) Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 12.dp, y = (-4).dp)
+                            .widthIn(min = 18.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (t == Tab.Calls) AppColors.Outgoing else AppColors.Accent)
+                            .padding(horizontal = 5.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (count > 99) "99+" else "$count", color = AppColors.Background, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 Text(t.label, color = color, fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
             }
         }

@@ -251,7 +251,12 @@ private fun ThreadRowView(r: ThreadRow, isSelected: Boolean, modifier: Modifier)
                     Text(timeLabel(r.thread.date), fontSize = 12.sp, color = if (r.thread.unread > 0) AppColors.Accent else AppColors.SubText)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(r.thread.snippet, fontSize = 14.sp, color = AppColors.SubText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(
+                        if (r.thread.lastFailed) "Failed — ${r.thread.snippet}" else r.thread.snippet,
+                        fontSize = 14.sp,
+                        color = if (r.thread.lastFailed) AppColors.Outgoing else AppColors.SubText,
+                        fontWeight = if (r.thread.lastFailed) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (r.muted) Icon(Icons.Outlined.NotificationsOff, "Muted", tint = AppColors.SubText, modifier = Modifier.size(14.dp))
                     if (r.pinned) Icon(Icons.Outlined.PushPin, "Pinned", tint = AppColors.SubText, modifier = Modifier.size(14.dp))
                     if (r.thread.unread > 0) {

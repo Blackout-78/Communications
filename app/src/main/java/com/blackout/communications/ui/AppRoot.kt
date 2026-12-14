@@ -101,6 +101,8 @@ sealed interface Screen {
     data object Recordings : Screen
     data class Conversation(val threadId: Long, val text: String = "", val shared: List<android.net.Uri> = emptyList()) : Screen
     data object NewMessage : Screen
+    /** One search for contacts, chats and calls. */
+    data object Search : Screen
     /** Pictures shared from another app: pick who gets them. */
     data class ShareTo(val pictures: List<android.net.Uri>, val text: String) : Screen
 }
@@ -248,6 +250,14 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
                     initialText = top.text,
                     initialAttachments = top.shared,
                 )
+                Screen.Search -> com.blackout.communications.ui.search.SearchScreen(
+                    chatsVm = chatsVm,
+                    callsVm = callsVm,
+                    onBack = { pop() },
+                    onOpenProfile = { stack.add(Screen.Profile(it)) },
+                    onOpenThread = { stack.add(Screen.Conversation(it)) },
+                    onMessage = { openConversation(it) },
+                )
                 Screen.NewMessage -> NewMessageScreen(
                     contactsVm = contactsVm,
                     onBack = { pop() },
@@ -273,6 +283,7 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
                                 groups = contactsGroups,
                                 onOpenThread = { stack.add(Screen.Conversation(it)) },
                                 onNewMessage = { stack.add(Screen.NewMessage) },
+                                onOpenSearch = { stack.add(Screen.Search) },
                             )
                             Tab.Calls -> CallsScreen(
                                 vm = callsVm,

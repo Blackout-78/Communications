@@ -55,6 +55,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -166,6 +168,18 @@ fun ConversationScreen(
         text = ""
         attachments.clear()
     }
+    // Scheduled texts for this chat: they wait on the phone until their time.
+    remember { com.blackout.communications.chats.ScheduledTexts.load(context.applicationContext); 0 }
+    val allScheduled by com.blackout.communications.chats.ScheduledTexts.all.collectAsState()
+    val scheduledHere = allScheduled.filter { it.threadId == threadId }.sortedByDescending { it.at }
+    var scheduling by remember { mutableStateOf(false) }
+    var openScheduled by remember { mutableStateOf<com.blackout.communications.chats.ScheduledText?>(null) }
+    fun schedule(at: Long) {
+        val to = addresses.singleOrNull() ?: return
+        com.blackout.communications.chats.ScheduledTexts.add(context.applicationContext, threadId, to, text.trim(), at)
+        text = ""
+        scheduling = false
+    }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
@@ -249,6 +263,7 @@ fun ConversationScreen(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                items(scheduledHere, key = { "sched-${it.id}" }) { t -> ScheduledBubble(t) { openScheduled = t } }
                 items(items.reversed(), key = { it.key }) { item ->
                     when (item) {
                         is Item.Day -> Text(item.label, color = AppColors.SubText, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -320,6 +335,12 @@ fun ConversationScreen(
                         )
                     }
                     val canSend = address != null && (text.isNotBlank() || attachments.isNotEmpty())
+                    val canSchedule = address != null && text.isNotBlank() && attachments.isEmpty()
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(AppColors.Card)
+                            .clickable(enabled = canSchedule, onClickLabel = "Schedule send") { scheduling = true },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Outlined.Schedule, "Schedule send", tint = if (canSchedule) AppColors.Accent else AppColors.SubText, modifier = Modifier.size(20.dp)) }
                     Box(
                         Modifier.size(44.dp).clip(CircleShape).background(if (canSend) AppColors.Accent else AppColors.Card)
                             .clickable(enabled = canSend) {
@@ -330,6 +351,30 @@ fun ConversationScreen(
                 }
             }
         }
+    }
+
+    if (scheduling) ScheduleCard(onDismiss = { scheduling = false }, onPick = { schedule(it) })
+    openScheduled?.let { t ->
+        AlertDialog(
+            onDismissRequest = { openScheduled = null },
+            title = { Text("Scheduled text") },
+            text = { Text("Sends ${whenLabel(t.at)}.\nThe phone must be on then.") },
+            confirmButton = {
+                TextButton(onClick = { com.blackout.communications.chats.ScheduledTexts.sendNow(context.applicationContext, t.id); openScheduled = null }) { Text("Send now") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        com.blackout.communications.chats.ScheduledTexts.remove(context.applicationContext, t.id)
+                        text = t.body
+                        openScheduled = null
+                    }) { Text("Edit") }
+                    TextButton(onClick = { com.blackout.communications.chats.ScheduledTexts.remove(context.applicationContext, t.id); openScheduled = null }) {
+                        Text("Delete", color = AppColors.Missed)
+                    }
+                }
+            },
+        )
     }
 
     messageMenu?.let { m ->
@@ -532,6 +577,73 @@ private fun MessageBubble(m: ChatMessage, onRetry: () -> Unit, onImageClick: (Ur
             )
         }
     }
+}
+
+private fun whenLabel(at: Long): String = SimpleDateFormat("EEE, MMM d · h:mm a", Locale.getDefault()).format(Date(at))
+
+/** A text waiting to go out: dashed outline, with its time underneath. */
+@Composable
+private fun ScheduledBubble(t: com.blackout.communications.chats.ScheduledText, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(
+            Modifier.widthIn(max = 290.dp).clip(shape).clickable(onClickLabel = "Change scheduled text", onClick = onClick)
+                .drawBehind {
+                    val w = 2.dp.toPx()
+                    drawRoundRect(
+                        AppColors.Accent, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
+                        size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
+                    )
+                }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) { Text(t.body, color = AppColors.Text, fontSize = 15.sp) }
+        Row(Modifier.clickable(onClick = onClick).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(Icons.Outlined.Schedule, null, tint = AppColors.Accent, modifier = Modifier.size(14.dp))
+            Text("Scheduled · ${whenLabel(t.at)} · Edit", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.Accent)
+        }
+    }
+}
+
+/** Schedule send card: quick times, or any date and time. */
+@Composable
+private fun ScheduleCard(onDismiss: () -> Unit, onPick: (Long) -> Unit) {
+    val context = LocalContext.current
+    val options = remember { com.blackout.communications.chats.quickTimes(Calendar.getInstance()) }
+    fun pickAny() {
+        val now = Calendar.getInstance()
+        android.app.DatePickerDialog(context, { _, y, m, d ->
+            android.app.TimePickerDialog(context, { _, h, min ->
+                val at = Calendar.getInstance().apply { set(y, m, d, h, min, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+                if (at > System.currentTimeMillis()) onPick(at)
+                else android.widget.Toast.makeText(context, "Pick a time in the future", android.widget.Toast.LENGTH_SHORT).show()
+            }, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(context)).show()
+        }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply { datePicker.minDate = now.timeInMillis - 1000 }.show()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Schedule, null, tint = AppColors.Accent) },
+        title = { Text("Schedule send") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { (label, at) ->
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(AppColors.Card)
+                            .clickable { onPick(at) }.padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) { Text(label, fontSize = 15.sp) }
+                }
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable { pickAny() }.padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) { Text("Pick date & time", fontSize = 15.sp, color = AppColors.Accent, fontWeight = FontWeight.SemiBold) }
+                Text("Sends from this phone at that time. The phone must be on.", fontSize = 12.sp, color = AppColors.SubText)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 /** The words shown under a text you sent. */

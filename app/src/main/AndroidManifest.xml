@@ -31,6 +31,10 @@
     <!-- Backup reminder keeps running after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Scheduled texts go out at the exact minute you picked. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
     <!-- Texts (Stage 3) -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
@@ -140,6 +144,13 @@
         <receiver android:name=".chats.MmsRetryReceiver" android:exported="false" />
         <receiver android:name=".chats.MmsSentReceiver" android:exported="false" />
         <receiver android:name=".chats.SmsStatusReceiver" android:exported="false" />
+        <receiver android:name=".chats.ScheduledSendReceiver" android:exported="false" />
+        <receiver android:name=".chats.ScheduledRestartReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".chats.MessageActionReceiver" android:exported="false" />
 
         <!-- Sends "decline with message" replies. Required for every texting app. -->

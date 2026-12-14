@@ -7,7 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +79,7 @@ fun ChatsScreen(
     groups: List<String>,
     onOpenThread: (Long) -> Unit,
     onNewMessage: () -> Unit,
+    onOpenSearch: () -> Unit,
 ) {
     val context = LocalContext.current
     val rows by vm.rows.collectAsStateWithLifecycle()
@@ -169,6 +172,17 @@ fun ChatsScreen(
                             }
                         }
                     }
+                }
+                // One search bar for contacts, chats and calls.
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(48.dp)
+                        .border(1.dp, AppColors.Line, RoundedCornerShape(4.dp)).background(AppColors.Card)
+                        .clickable(onClickLabel = "Search", onClick = onOpenSearch).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Outlined.Search, null, tint = AppColors.SubText, modifier = Modifier.size(20.dp))
+                    Text("Search contacts, chats, calls", color = AppColors.SubText, fontSize = 15.sp)
                 }
                 // Filter chips: All, then your contact groups.
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

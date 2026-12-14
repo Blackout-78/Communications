@@ -31,4 +31,4 @@ jobs:
           CI: "false"
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease --no-daemon
+          ./gradlew assembleDebug assembleRelease testDebugUnitTest --no-daemon

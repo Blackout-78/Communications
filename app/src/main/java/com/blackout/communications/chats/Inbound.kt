@@ -48,12 +48,12 @@ object RxLog {
 
     /** Plain-words cause of one text's delay. */
     fun verdict(l: LongArray): String {
-        val carrier = (l[1] - l[0]) / 1000
+        val carrier = maxOf(0L, (l[1] - l[0]) / 1000)
         val phone = (l[3] - l[1]) / 1000.0
         return when {
             carrier > 60 -> "carrier delay (${carrier}s before it reached the phone)"
-            phone > 3 -> "phone/app slow (${"%.1f".format(phone)}s to save and alert)"
-            else -> "fast (${"%.1f".format(phone)}s in the app)"
+            phone > 3 -> "phone/app slow (${"%.1f".format(phone)}s to save and alert, ${carrier}s from sender to phone)"
+            else -> "fast (${"%.1f".format(phone)}s in the app, ${carrier}s from sender to phone)"
         }
     }
 }

@@ -28,6 +28,11 @@ object RxLog {
 
     fun last(c: Context, key: String): Long = prefs(c).getLong(key, 0L)
 
+    /** How long the last Chats list or open-chat load took (ms), so a slow screen can be traced. */
+    fun load(c: Context, key: String, ms: Long) { prefs(c).edit().putLong("load_$key", ms).apply() }
+
+    fun loadMs(c: Context, key: String): Long = prefs(c).getLong("load_$key", -1L)
+
     /**
      * One line per text: when the sender sent it, when this phone got it, when it was saved and
      * when the alert went out. Keeps the last 5, so a late text can be traced to its cause.

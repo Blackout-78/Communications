@@ -56,6 +56,7 @@ object MessageStore {
     // ---------------------------------------------------------------- Reading
 
     fun threads(context: Context): List<ChatThread> {
+        val t0 = android.os.SystemClock.elapsedRealtime()
         val cr = context.contentResolver
         val canonical = HashMap<Long, String>()
         runCatching {
@@ -94,6 +95,7 @@ object MessageStore {
             }
         }
         ChatCache.threads = out
+        runCatching { RxLog.load(context, "list", android.os.SystemClock.elapsedRealtime() - t0) }
         return out
     }
 
@@ -126,7 +128,13 @@ object MessageStore {
         return BannerLine.newest(out, limit)
     }
 
-    fun messages(context: Context, threadId: Long): List<ChatMessage> = loadMessages(context, threadId).also { ChatCache.messages[threadId] = it }
+    fun messages(context: Context, threadId: Long): List<ChatMessage> {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        return loadMessages(context, threadId).also {
+            ChatCache.messages[threadId] = it
+            runCatching { RxLog.load(context, "chat", android.os.SystemClock.elapsedRealtime() - t0) }
+        }
+    }
 
     /**
      * Loads a conversation fast: the newest 500 texts and 200 picture messages,

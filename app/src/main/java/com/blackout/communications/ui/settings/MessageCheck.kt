@@ -66,6 +66,8 @@ fun MessageCheckDialog(onDismiss: () -> Unit) {
                 val lags = RxLog.lags(context)
                 if (lags.isEmpty()) Text("None yet", fontSize = 13.sp, color = AppColors.SubText)
                 lags.forEach { Text("${CallBook.whenText(it[1])}: ${RxLog.verdict(it)}", fontSize = 12.sp, color = AppColors.SubText) }
+                Text("Screen load times", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+                Text(loadLine(context), fontSize = 12.sp, color = AppColors.SubText)
                 Text("Last text you sent", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
                 Text(sendLine(context), fontSize = 13.sp, color = AppColors.SubText)
                 TxLog.lastDownloadProblem(context)?.let { (t, why) ->
@@ -90,6 +92,11 @@ fun MessageCheckDialog(onDismiss: () -> Unit) {
 }
 
 /** "Delivered" means her phone confirmed it. "Sent" means the carrier took it; not every carrier or phone sends a delivery report. */
+private fun loadLine(context: Context): String {
+    fun f(ms: Long) = if (ms < 0) "not measured yet" else "${"%.1f".format(ms / 1000.0)}s"
+    return "Chats list: ${f(RxLog.loadMs(context, "list"))}; open chat: ${f(RxLog.loadMs(context, "chat"))}"
+}
+
 private fun sendLine(context: Context): String {
     val s = TxLog.lastSend(context) ?: return "Nothing sent yet"
     return "${s.second}${if (s.third.isNotBlank()) " (${s.third})" else ""}, ${CallBook.whenText(s.first)}"
@@ -110,6 +117,7 @@ private fun messageReport(context: Context): String = buildString {
     appendLine("Last picture notice: ${whenText(context, RxLog.MMS_NOTICE)}; saved: ${whenText(context, RxLog.MMS_SAVED)}")
     appendLine("Battery unrestricted: ${batteryOk(context)}")
     RxLog.lags(context).forEach { appendLine("Text ${CallBook.whenText(it[1])}: ${RxLog.verdict(it)}") }
+    appendLine("Screen load times: ${loadLine(context)}")
     appendLine("Last text sent: ${sendLine(context)}")
     TxLog.lastDownloadProblem(context)?.let { appendLine("Last picture download problem: ${CallBook.whenText(it.first)}: ${it.second}") }
     appendLine("Waiting texts: ${PendingTexts.count(context)}; picture messages downloading: ${MmsInbox.count(context)}")

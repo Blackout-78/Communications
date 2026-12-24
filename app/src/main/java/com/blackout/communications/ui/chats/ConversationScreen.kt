@@ -230,7 +230,7 @@ fun ConversationScreen(
         Column(Modifier.fillMaxSize().imePadding()) {
             // Header: back, picture, name, number, call, menu
             Row(Modifier.fillMaxWidth().background(AppColors.Background.copy(alpha = 0.92f)).padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) WordButton("← Back", Modifier.padding(start = 4.dp, end = 8.dp), onClick = onBack)
+                if (onBack != null) WordButton("Back", Modifier.padding(start = 4.dp, end = 6.dp), icon = Icons.AutoMirrored.Filled.ArrowBack, stacked = true, onClick = onBack)
                 Avatar(
                     title, contact?.contact?.photoPath, 40.dp,
                     modifier = Modifier.padding(start = if (onBack == null) 12.dp else 0.dp).clip(CircleShape)
@@ -240,9 +240,9 @@ fun ConversationScreen(
                     Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (address != null && contact != null) Text(formatNumber(address), fontSize = 13.sp, color = AppColors.SubText)
                 }
-                if (address != null) WordButton("Call", Modifier.padding(end = 6.dp)) { Phone.call(context, address) }
+                if (address != null) WordButton("Call", Modifier.padding(end = 6.dp), icon = Icons.Outlined.Phone, stacked = true) { Phone.call(context, address) }
                 Box {
-                    WordButton("More", Modifier.padding(end = 4.dp)) { menu = true }
+                    WordButton("More", Modifier.padding(end = 4.dp), icon = Icons.Filled.MoreVert, stacked = true) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text("Wallpaper") }, onClick = { menu = false; pickWallpaper.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
                         if (flags.wallpapers.containsKey(threadId)) {
@@ -346,7 +346,7 @@ fun ConversationScreen(
                             .clickable(enabled = canSchedule, onClickLabel = "Schedule send") { scheduling = true },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Outlined.Schedule, "Schedule send", tint = if (canSchedule) AppColors.Accent else AppColors.SubText, modifier = Modifier.size(20.dp)) }
-                    WordButton("Send", filled = canSend, enabled = canSend) { send(text) }
+                    WordButton("Send", icon = Icons.AutoMirrored.Filled.Send, stacked = true, filled = canSend, enabled = canSend) { send(text) }
                 }
             }
         }

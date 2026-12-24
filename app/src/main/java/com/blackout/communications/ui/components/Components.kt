@@ -1,5 +1,7 @@
 package com.blackout.communications.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
@@ -118,11 +120,14 @@ fun InfoCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     }
 }
 
-/** A button that says what it does: the action word first, then the item. */
+/** A button with an icon and words that say what it does: the action word first, then the item. */
 @Composable
 fun WordButton(
     label: String,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    stacked: Boolean = false,
+    iconTint: Color? = null,
     filled: Boolean = false,
     color: Color? = null,
     enabled: Boolean = true,
@@ -133,10 +138,19 @@ fun WordButton(
     Box(
         modifier.clip(RoundedCornerShape(22.dp)).background(background)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 44.dp).padding(horizontal = 14.dp),
+            .heightIn(min = 44.dp).padding(horizontal = if (stacked) 8.dp else 14.dp, vertical = if (stacked) 4.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (enabled) ink else AppColors.SubText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        val textColor = if (enabled) ink else AppColors.SubText
+        val tint = if (enabled) iconTint ?: ink else AppColors.SubText
+        // Narrow spots put the icon above the word; wide buttons put it beside the word.
+        if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+            Text(label, color = textColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+            Text(label, color = textColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 

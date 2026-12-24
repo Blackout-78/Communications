@@ -115,7 +115,7 @@ fun CallsScreen(
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ScreenTitle("Calls", Modifier.weight(1f))
                 Box {
-                    WordButton("More") { menu = true }
+                    WordButton("More", icon = Icons.Filled.MoreVert) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text("Change call settings") }, onClick = { menu = false; onOpenCallSettings() })
                         DropdownMenuItem(text = { Text("View blocked numbers") }, onClick = { menu = false; onOpenBlocked() })
@@ -159,7 +159,7 @@ fun CallsScreen(
             }
         }
 
-        WordButton("Open dialpad", Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), filled = true, onClick = onOpenDialpad)
+        WordButton("Open dialpad", Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), icon = Icons.Filled.Dialpad, filled = true, onClick = onOpenDialpad)
     }
 
     if (confirmClear) {
@@ -260,9 +260,9 @@ private fun CallRow(
                 Text("${e.type.label} • $time$duration", color = if (e.type == CallType.Missed) AppColors.Missed else AppColors.SubText, fontSize = 13.sp)
                 if (country != null) Text(country, color = AppColors.SubText, fontSize = 12.sp)
             }
-            WordButton("Call", enabled = e.number.isNotBlank()) { Phone.call(context, e.number) }
+            WordButton("Call", icon = if (e.type == CallType.Missed) Icons.Filled.CallEnd else Icons.Filled.Call, stacked = true, iconTint = color, enabled = e.number.isNotBlank()) { Phone.call(context, e.number) }
             Box {
-                WordButton("More") { menu = true }
+                WordButton("More", icon = Icons.Filled.MoreVert, stacked = true) { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (e.number.isNotBlank()) {
                         DropdownMenuItem(text = { Text("Send message") }, onClick = { menu = false; onMessage(e.number) })

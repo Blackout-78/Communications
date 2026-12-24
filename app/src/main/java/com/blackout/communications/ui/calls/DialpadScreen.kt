@@ -78,7 +78,7 @@ fun DialpadScreen(contactsVm: ContactsViewModel, initial: String, onBack: () -> 
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp)) {
-            WordButton("← Back", onClick = onBack)
+            WordButton("Back", icon = Icons.AutoMirrored.Filled.ArrowBack, onClick = onBack)
         }
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             who?.let { c ->
@@ -140,20 +140,25 @@ fun DialpadScreen(contactsVm: ContactsViewModel, initial: String, onBack: () -> 
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            WordButton("Paste number", Modifier.weight(1f)) {
+            WordButton("Paste number", Modifier.weight(1f), icon = Icons.Outlined.ContentPaste, stacked = true) {
                 val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
                 val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
                 val phone = com.blackout.communications.findPhoneNumber(text)
                 if (phone != null) number = phone else Toast.makeText(context, "No number found", Toast.LENGTH_SHORT).show()
             }
-            WordButton("Call number", Modifier.weight(1f), filled = true) { Phone.call(context, number) }
+            WordButton("Call number", Modifier.weight(1f), icon = Icons.Filled.Call, stacked = true, filled = true) { Phone.call(context, number) }
             // Tap deletes one digit. Hold clears them all.
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(AppColors.Card)
                     .combinedClickable(onClick = { number = number.dropLast(1) }, onLongClick = { number = "" })
                     .heightIn(min = 44.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("Delete digit", color = AppColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.AutoMirrored.Outlined.Backspace, null, tint = AppColors.Text, modifier = Modifier.size(20.dp))
+                    Text("Delete digit", color = AppColors.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
         }
         Spacer(Modifier.height(4.dp))
     }

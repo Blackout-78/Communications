@@ -101,7 +101,7 @@ fun ContactsScreen(
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) {
-                    WordButton("Sort list", Modifier.fillMaxWidth()) { sortMenu = true }
+                    WordButton("Sort list", Modifier.fillMaxWidth(), icon = Icons.AutoMirrored.Filled.Sort) { sortMenu = true }
                     DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                         SortOrder.entries.forEach { order ->
                             DropdownMenuItem(
@@ -112,7 +112,7 @@ fun ContactsScreen(
                     }
                 }
                 Box(Modifier.weight(1f)) {
-                    WordButton("Show group", Modifier.fillMaxWidth(), filled = group != null) { filterMenu = true }
+                    WordButton("Show group", Modifier.fillMaxWidth(), icon = Icons.Filled.FilterList, filled = group != null) { filterMenu = true }
                     DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                         DropdownMenuItem(text = { Text("All contacts") }, onClick = { vm.groupFilter.value = null; filterMenu = false })
                         state.groups.forEach { g ->
@@ -124,7 +124,7 @@ fun ContactsScreen(
                     }
                 }
                 Box {
-                    WordButton("More") { moreMenu = true }
+                    WordButton("More", icon = Icons.Filled.MoreVert) { moreMenu = true }
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                         DropdownMenuItem(text = { Text("Import contacts") }, onClick = { moreMenu = false; onOpenBackup() })
                         DropdownMenuItem(text = { Text("Export contacts") }, onClick = { moreMenu = false; onOpenBackup() })
@@ -178,8 +178,8 @@ fun ContactsScreen(
             }
         }
 
-        WordButton("Open dialpad", Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 12.dp), filled = true, onClick = onOpenDialpad)
-        WordButton("+ Add contact", Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp), filled = true, onClick = onAddContact)
+        WordButton("Open dialpad", Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 12.dp), icon = Icons.Filled.Dialpad, filled = true, onClick = onOpenDialpad)
+        WordButton("Add contact", Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp), icon = Icons.Filled.Add, filled = true, onClick = onAddContact)
     }
 }
 

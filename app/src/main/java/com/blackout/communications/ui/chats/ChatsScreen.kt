@@ -124,22 +124,22 @@ fun ChatsScreen(
             val allMuted = rows.filter { it.thread.id in selected }.all { it.muted }
             Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    WordButton("Cancel") { selected = emptySet() }
+                    WordButton("Cancel", icon = Icons.Filled.Close) { selected = emptySet() }
                     Text("${selected.size} selected", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WordButton(if (selected.containsAll(visible)) "Unselect all" else "Select all") {
+                    WordButton(if (selected.containsAll(visible)) "Unselect all" else "Select all", icon = Icons.Outlined.SelectAll) {
                         selected = if (selected.containsAll(visible)) emptySet() else visible.toSet()
                     }
-                    WordButton(if (allPinned) "Unpin chat" else "Pin chat") {
+                    WordButton(if (allPinned) "Unpin chat" else "Pin chat", icon = Icons.Outlined.PushPin) {
                         rows.filter { it.thread.id in selected && it.pinned == allPinned }.forEach { vm.togglePin(it.thread.id) }
                         selected = emptySet()
                     }
-                    WordButton(if (allMuted) "Unmute chat" else "Mute chat") {
+                    WordButton(if (allMuted) "Unmute chat" else "Mute chat", icon = Icons.Outlined.NotificationsOff) {
                         rows.filter { it.thread.id in selected && it.muted == allMuted }.forEach { vm.toggleMute(it.thread.id) }
                         selected = emptySet()
                     }
-                    WordButton("Delete chat", color = AppColors.Missed) { confirmDelete = true }
+                    WordButton("Delete chat", icon = Icons.Outlined.DeleteOutline, color = AppColors.Missed) { confirmDelete = true }
                 }
             }
         } else {
@@ -226,7 +226,7 @@ fun ChatsScreen(
     }
 
     if (!selecting && isDefault && ready) {
-        WordButton("+ New message", Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp), filled = true, onClick = onNewMessage)
+        WordButton("New message", Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp), icon = Icons.Filled.Add, filled = true, onClick = onNewMessage)
     }
     }
 

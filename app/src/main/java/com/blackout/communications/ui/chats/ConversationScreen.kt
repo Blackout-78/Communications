@@ -80,6 +80,8 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blackout.communications.CommunicationsApp
@@ -315,19 +317,18 @@ fun ConversationScreen(
                 )
             } else {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        Modifier.size(44.dp).clip(CircleShape).background(AppColors.Card)
-                            .clickable {
+                    BarButton(
+                        Icons.Outlined.AttachFile, "Attach pictures",
+                        onClick = {
                                 // Ask the phone's picture apps (your Gallery included); fall back to the built-in picker.
                                 val pick = android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
                                     .setType("image/*").putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true)
                                 if (pick.resolveActivity(context.packageManager) != null) pickFromApp.launch(pick)
                                 else pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Outlined.AttachFile, "Attach pictures", tint = AppColors.SubText) }
+                        },
+                    )
                     Box(
-                        Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(AppColors.Card).padding(horizontal = 16.dp, vertical = 11.dp),
+                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(AppColors.Card).padding(horizontal = 16.dp, vertical = 12.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (text.isEmpty()) Text("Type a message", color = AppColors.SubText, fontSize = 15.sp)
@@ -341,12 +342,8 @@ fun ConversationScreen(
                     }
                     val canSend = address != null && (text.isNotBlank() || attachments.isNotEmpty())
                     val canSchedule = address != null && text.isNotBlank() && attachments.isEmpty()
-                    Box(
-                        Modifier.size(44.dp).clip(CircleShape).background(AppColors.Card)
-                            .clickable(enabled = canSchedule, onClickLabel = "Schedule send") { scheduling = true },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Outlined.Schedule, "Schedule send", tint = if (canSchedule) AppColors.Accent else AppColors.SubText, modifier = Modifier.size(20.dp)) }
-                    WordButton("Send", icon = Icons.AutoMirrored.Filled.Send, stacked = true, filled = canSend, enabled = canSend) { send(text) }
+                    BarButton(Icons.Outlined.Schedule, "Schedule send", enabled = canSchedule) { scheduling = true }
+                    BarButton(Icons.AutoMirrored.Filled.Send, "Send", filled = true, enabled = canSend) { send(text) }
                 }
             }
         }
@@ -802,4 +799,15 @@ private fun linkify(text: String, color: Color): androidx.compose.ui.text.Annota
         }
         append(text.substring(last))
     }
+}
+
+/** One round button on the message bar. All three are the same size, with a bright icon and a clear edge. */
+@Composable
+private fun BarButton(icon: ImageVector, label: String, filled: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(if (filled) AppColors.Accent else AppColors.Card)
+            .border(1.5.dp, AppColors.AccentInk, CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = if (filled) AppColors.onColor(AppColors.Accent) else AppColors.Text, modifier = Modifier.size(24.dp)) }
 }

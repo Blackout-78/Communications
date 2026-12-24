@@ -292,6 +292,9 @@ fun SettingsScreen(
                 }
             }
             ActionRow("Check messages", "Will texts reach you?") { checkDialog = true }
+            val look = remember { context.getSharedPreferences("chat_look", android.content.Context.MODE_PRIVATE) }
+            var labels by remember { mutableStateOf(look.getBoolean("button_labels", true)) }
+            ActionRow("Show button labels", if (labels) "On" else "Off") { labels = !labels; look.edit().putBoolean("button_labels", labels).apply() }
         }
 
         if (group == "Privacy") {

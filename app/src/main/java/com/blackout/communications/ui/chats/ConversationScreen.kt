@@ -80,6 +80,8 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -319,7 +321,9 @@ fun ConversationScreen(
                     color = AppColors.SubText, fontSize = 13.sp, modifier = Modifier.padding(16.dp),
                 )
             } else {
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Words under Schedule and Send; Settings > Chats can hide them.
+                val labels = remember { context.getSharedPreferences("chat_look", android.content.Context.MODE_PRIVATE).getBoolean("button_labels", true) }
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (labels) 2.dp else 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BarButton(
                         Icons.Outlined.AttachFile, "Attach pictures",
                         onClick = {
@@ -347,6 +351,11 @@ fun ConversationScreen(
                     val canSchedule = address != null && text.isNotBlank() && attachments.isEmpty()
                     BarButton(Icons.Outlined.Schedule, "Schedule send", enabled = canSchedule) { scheduling = true }
                     BarButton(Icons.AutoMirrored.Filled.Send, "Send", lit = canSend, enabled = canSend) { send(text) }
+                }
+                if (labels) Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    listOf("Schedule", "Send").forEach { word ->
+                        Text(word, color = AppColors.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, softWrap = false, modifier = Modifier.width(48.dp).wrapContentWidth(unbounded = true))
+                    }
                 }
             }
         }

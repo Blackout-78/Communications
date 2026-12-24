@@ -80,6 +80,9 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.sp
@@ -343,7 +346,7 @@ fun ConversationScreen(
                     val canSend = address != null && (text.isNotBlank() || attachments.isNotEmpty())
                     val canSchedule = address != null && text.isNotBlank() && attachments.isEmpty()
                     BarButton(Icons.Outlined.Schedule, "Schedule send", enabled = canSchedule) { scheduling = true }
-                    BarButton(Icons.AutoMirrored.Filled.Send, "Send", filled = true, enabled = canSend) { send(text) }
+                    BarButton(Icons.AutoMirrored.Filled.Send, "Send", lit = canSend, enabled = canSend) { send(text) }
                 }
             }
         }
@@ -801,13 +804,15 @@ private fun linkify(text: String, color: Color): androidx.compose.ui.text.Annota
     }
 }
 
-/** One round button on the message bar. All three are the same size, with a bright icon and a clear edge. */
+/** One round button on the message bar. It lights up navy while pressed; Send also stays lit while there is something to send. */
 @Composable
-private fun BarButton(icon: ImageVector, label: String, filled: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+private fun BarButton(icon: ImageVector, label: String, lit: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val on = lit || pressed
     Box(
-        Modifier.size(48.dp).clip(CircleShape).background(if (filled) AppColors.Accent else AppColors.Card)
-            .border(1.5.dp, AppColors.AccentInk, CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        Modifier.size(48.dp).clip(CircleShape).background(if (on) AppColors.Accent else AppColors.Card)
+            .clickable(interactionSource = source, indication = LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = if (filled) AppColors.onColor(AppColors.Accent) else AppColors.Text, modifier = Modifier.size(24.dp)) }
+    ) { Icon(icon, label, tint = if (on) AppColors.onColor(AppColors.Accent) else AppColors.Text, modifier = Modifier.size(24.dp)) }
 }

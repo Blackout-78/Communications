@@ -44,16 +44,14 @@ fun MessageActionButtons(body: String, onDial: (String) -> Unit) {
     val uris = LocalUriHandler.current
     val context = LocalContext.current
     val codes = actions.filterIsInstance<MessageAction.Code>()
-    val manyNumbers = actions.count { it is MessageAction.Number } > 1
     val manyLinks = actions.count { it is MessageAction.Link } > 1
     FlowRow(Modifier.widthIn(max = 300.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         actions.forEach { a ->
             when (a) {
-                is MessageAction.Code -> CopyButton("Copy code ${a.value}", a.value)
+                is MessageAction.Code -> CopyButton("Copy ${a.value}", a.value)
                 is MessageAction.Number -> {
-                    val which = if (manyNumbers) " ${a.value}" else ""
-                    CopyButton("Copy number$which", a.value)
-                    ActionButton("Call number$which") { onDial(cleanPhoneNumber(a.value) ?: a.value) }
+                    CopyButton("Copy ${a.value}", a.value)
+                    ActionButton("Call ${a.value}") { onDial(cleanPhoneNumber(a.value) ?: a.value) }
                 }
                 is MessageAction.Link -> {
                     val url = if (a.value.startsWith("http", true)) a.value else "https://${a.value}"

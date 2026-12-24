@@ -4,6 +4,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -13,6 +15,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.os.Build
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -197,6 +200,21 @@ object MessageNotifications {
         ).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).setShowsUserInterface(false).build()
         val openChat = NotificationCompat.Action.Builder(0, "Open chat", contentIntent).build()
 
+        // A text with a code gets "Copy 123456". Android shows three buttons, so it takes "Open chat"'s
+        // place; tapping the pop-up still opens the chat.
+        val code = popUpCode(lines)
+        val copyCode = code?.let {
+            NotificationCompat.Action.Builder(
+                0, "Copy $it",
+                PendingIntent.getBroadcast(
+                    app, threadId.toInt() + 2_000_000,
+                    Intent(app, MessageActionReceiver::class.java).setAction(MessageActionReceiver.COPY_CODE)
+                        .putExtra(EXTRA_THREAD, threadId).putExtra(MessageActionReceiver.EXTRA_CODE, it),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            ).setShowsUserInterface(false).build()
+        }
+
         val builder = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_message)
             .setStyle(style)
@@ -205,15 +223,16 @@ object MessageNotifications {
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .setNumber(thread?.unread ?: lines.count { !it.mine })
-            .addAction(reply)
-            .addAction(markRead)
-            .addAction(openChat)
+            // The phone's own suggested buttons are left off a code text, so ours is the only copy button.
+            .setAllowSystemGeneratedContextualActions(code == null)
             .setColor(AppColors.Accent.toArgb())
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE) // sender and text stay off the lock screen
             .setPublicVersion(publicVersion(app))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL) // sound and buzz on older Android versions
             .setOnlyAlertOnce(false) // every new text makes a sound, even if the chat already had a notification
+
+        listOfNotNull(copyCode, reply, markRead, openChat.takeIf { copyCode == null }).forEach { builder.addAction(it) }
 
         try {
             NotificationManagerCompat.from(app).notify(threadId.toInt(), builder.build())
@@ -290,6 +309,12 @@ class MessageActionReceiver : BroadcastReceiver() {
                 }
             }
             MARK_READ -> markRead(context, threadId)
+            COPY_CODE -> {
+                val code = intent.getStringExtra(EXTRA_CODE) ?: return
+                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("code", code))
+                // Android 13 and newer shows its own "copied" note.
+                if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -305,6 +330,8 @@ class MessageActionReceiver : BroadcastReceiver() {
     companion object {
         const val REPLY = "com.blackout.communications.REPLY"
         const val MARK_READ = "com.blackout.communications.MARK_READ"
+        const val COPY_CODE = "com.blackout.communications.COPY_CODE"
+        const val EXTRA_CODE = "code"
     }
 }
 

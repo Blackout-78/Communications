@@ -35,6 +35,14 @@ class MessageActionsTest {
         check("Lunch at 5?")
     }
 
+    @Test fun popUpCopiesTheNewestReceivedCode() {
+        val old = BannerLine("Your code is 339277", 1, mine = false)
+        val new = BannerLine("Your code is 846185", 2, mine = false)
+        assertEquals("846185", popUpCode(listOf(old, new)))
+        assertEquals("846185", popUpCode(listOf(old, new, BannerLine("thanks", 3, mine = true))))
+        assertEquals(null, popUpCode(listOf(old, BannerLine("See you soon", 2, mine = false))))
+    }
+
     @Test fun mixed() = check(
         "Code 339277. Questions? 800-555-0123 or example.com",
         Code("339277"), Number("800-555-0123"), Link("example.com"),

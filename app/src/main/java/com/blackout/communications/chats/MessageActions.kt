@@ -34,3 +34,7 @@ fun messageActions(text: String): List<MessageAction> {
     val codes = if (CodeWords.containsMatchIn(rest)) take(CodePattern) { c -> c.filter { it.isDigit() } } else emptyList()
     return codes.map { MessageAction.Code(it) } + numbers.map { MessageAction.Number(it) } + links.map { MessageAction.Link(it) }
 }
+
+/** The code the pop-up's Copy button holds: the one in the newest text you received, or null. */
+fun popUpCode(lines: List<BannerLine>): String? =
+    lines.lastOrNull { !it.mine }?.let { messageActions(it.body).filterIsInstance<MessageAction.Code>().firstOrNull()?.value }

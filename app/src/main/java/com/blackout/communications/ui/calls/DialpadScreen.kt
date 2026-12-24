@@ -1,5 +1,14 @@
 package com.blackout.communications.ui.calls
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.blackout.communications.data.ContactWithNumbers
+import androidx.compose.foundation.clickable
+import com.blackout.communications.CommunicationsApp
+import androidx.compose.runtime.produceState
+import com.blackout.communications.data.title
+import com.blackout.communications.ui.components.Avatar
+import com.blackout.communications.ui.components.WordButton
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -57,16 +66,29 @@ private val Keys = listOf(
 /** Dialpad. Hold 2–9 for speed dial, 1 for voicemail, 0 for +. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun DialpadScreen(contactsVm: ContactsViewModel, initial: String, onBack: () -> Unit) {
+fun DialpadScreen(contactsVm: ContactsViewModel, initial: String, onBack: () -> Unit, onOpenProfile: (Long) -> Unit) {
     val context = LocalContext.current
     var number by rememberSaveable { mutableStateOf(initial) }
     val owners by contactsVm.speedDialOwners.collectAsStateWithLifecycle()
+    // Whose number this is, so their picture shows above it.
+    val app = context.applicationContext as CommunicationsApp
+    val who by produceState<ContactWithNumbers?>(null, number) {
+        value = if (number.count { it.isDigit() } >= 7) app.contacts.findByNumber(number) else null
+    }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp)) {
+            WordButton("← Back", onClick = onBack)
         }
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            who?.let { c ->
+                Avatar(
+                    c.title, c.contact.photoPath, 56.dp,
+                    modifier = Modifier.clip(CircleShape).clickable { onOpenProfile(c.contact.id) }
+                        .semantics { contentDescription = "Open ${c.title} profile" },
+                )
+                Text(c.title, color = AppColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+            }
             Text(
                 if (number.isEmpty()) "Enter a number" else formatNumber(number),
                 fontSize = if (number.length > 14) 28.sp else 34.sp,
@@ -84,7 +106,7 @@ fun DialpadScreen(contactsVm: ContactsViewModel, initial: String, onBack: () -> 
                         val owner = if (key != null && key in 2..9) owners[key] else null
                         val firstName = owner?.contact?.firstName?.ifBlank { owner.contact.lastName }
                         Column(
-                            Modifier.size(84.dp).clip(CircleShape).background(AppColors.Card)
+                            Modifier.size(78.dp).clip(CircleShape).background(AppColors.Card)
                                 .combinedClickable(
                                     onClick = { number += digit },
                                     onLongClick = {
@@ -115,36 +137,23 @@ fun DialpadScreen(contactsVm: ContactsViewModel, initial: String, onBack: () -> 
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 32.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 32.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            WordButton("Paste number", Modifier.weight(1f)) {
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+                val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                val phone = com.blackout.communications.findPhoneNumber(text)
+                if (phone != null) number = phone else Toast.makeText(context, "No number found", Toast.LENGTH_SHORT).show()
+            }
+            WordButton("Call number", Modifier.weight(1f), filled = true) { Phone.call(context, number) }
+            // Tap deletes one digit. Hold clears them all.
             Box(
-                Modifier.size(56.dp).clip(CircleShape)
-                    .combinedClickable(onClick = {
-                        val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
-                        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                        val phone = com.blackout.communications.findPhoneNumber(text)
-                        if (phone != null) number = phone else Toast.makeText(context, "No number found", Toast.LENGTH_SHORT).show()
-                    })
-                    .semantics { contentDescription = "Paste number" },
+                Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(AppColors.Card)
+                    .combinedClickable(onClick = { number = number.dropLast(1) }, onLongClick = { number = "" })
+                    .heightIn(min = 44.dp),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Outlined.ContentPaste, null, tint = AppColors.SubText) }
-            Box(
-                Modifier.size(76.dp).clip(CircleShape).background(Color(0xFF16A34A))
-                    .combinedClickable(onClick = { Phone.call(context, number) })
-                    .semantics { contentDescription = "Call" },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Call, null, tint = Color.White, modifier = Modifier.size(30.dp)) }
-            Box(
-                Modifier.size(56.dp).clip(CircleShape)
-                    .combinedClickable(
-                        onClick = { number = number.dropLast(1) },
-                        onLongClick = { number = "" },
-                    )
-                    .semantics { contentDescription = "Delete digit. Hold to clear." },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.AutoMirrored.Outlined.Backspace, null, tint = AppColors.SubText) }
+            ) { Text("Delete digit", color = AppColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
         }
         Spacer(Modifier.height(4.dp))
     }

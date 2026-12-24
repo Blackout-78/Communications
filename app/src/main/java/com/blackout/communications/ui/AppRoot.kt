@@ -228,7 +228,7 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
                         if (top.id == null && savedId != null) stack.add(Screen.Profile(savedId))
                     },
                 )
-                is Screen.Dialpad -> DialpadScreen(contactsVm = contactsVm, initial = top.number, onBack = { pop() })
+                is Screen.Dialpad -> DialpadScreen(contactsVm = contactsVm, initial = top.number, onBack = { pop() }, onOpenProfile = { stack.add(Screen.Profile(it)) })
                 is Screen.ContactHistory -> ContactHistoryScreen(
                     callsVm = callsVm, contactsVm = contactsVm, contactId = top.id,
                     onBack = { pop() }, onOpenProfile = { stack.add(Screen.Profile(it)) },

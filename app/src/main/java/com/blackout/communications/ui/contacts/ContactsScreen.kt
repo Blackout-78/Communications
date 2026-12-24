@@ -1,5 +1,7 @@
 package com.blackout.communications.ui.contacts
 
+import com.blackout.communications.ui.components.ScreenTitle
+import com.blackout.communications.ui.components.WordButton
 import android.telephony.PhoneNumberUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -90,16 +92,16 @@ fun ContactsScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
+            ScreenTitle("Contacts", Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp))
             SquareSearchBar(
                 query = query,
                 onQueryChange = { vm.query.value = it },
                 placeholder = "Search contacts",
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-            ) {
-                Box {
-                    IconButton(onClick = { sortMenu = true }) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, "Sort", tint = AppColors.SubText)
-                    }
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    WordButton("Sort list", Modifier.fillMaxWidth()) { sortMenu = true }
                     DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                         SortOrder.entries.forEach { order ->
                             DropdownMenuItem(
@@ -109,10 +111,8 @@ fun ContactsScreen(
                         }
                     }
                 }
-                Box {
-                    IconButton(onClick = { filterMenu = true }) {
-                        Icon(Icons.Filled.FilterList, "Filter by group", tint = if (group != null) AppColors.Accent else AppColors.SubText)
-                    }
+                Box(Modifier.weight(1f)) {
+                    WordButton("Show group", Modifier.fillMaxWidth(), filled = group != null) { filterMenu = true }
                     DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                         DropdownMenuItem(text = { Text("All contacts") }, onClick = { vm.groupFilter.value = null; filterMenu = false })
                         state.groups.forEach { g ->
@@ -124,19 +124,17 @@ fun ContactsScreen(
                     }
                 }
                 Box {
-                    IconButton(onClick = { moreMenu = true }) {
-                        Icon(Icons.Filled.MoreVert, "More options", tint = AppColors.SubText)
-                    }
+                    WordButton("More") { moreMenu = true }
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                        DropdownMenuItem(text = { Text("Import") }, onClick = { moreMenu = false; onOpenBackup() })
-                        DropdownMenuItem(text = { Text("Export") }, onClick = { moreMenu = false; onOpenBackup() })
+                        DropdownMenuItem(text = { Text("Import contacts") }, onClick = { moreMenu = false; onOpenBackup() })
+                        DropdownMenuItem(text = { Text("Export contacts") }, onClick = { moreMenu = false; onOpenBackup() })
                     }
                 }
             }
 
             if (state.isEmpty) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("No contacts yet.\nTap + to add one.", color = AppColors.SubText, fontSize = 16.sp)
+                    Text("No contacts yet.\nTap Add contact to start.", color = AppColors.SubText, fontSize = 16.sp)
                 }
             } else {
                 Box(Modifier.weight(1f)) {
@@ -180,21 +178,8 @@ fun ContactsScreen(
             }
         }
 
-        // Dialpad button (bottom middle) and Add contact button (bottom right).
-        FloatingActionButton(
-            onClick = onOpenDialpad,
-            shape = CircleShape,
-            containerColor = AppColors.Accent,
-            contentColor = Color.White,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
-        ) { Icon(Icons.Filled.Dialpad, "Open dialpad") }
-        FloatingActionButton(
-            onClick = onAddContact,
-            shape = RoundedCornerShape(16.dp),
-            containerColor = AppColors.Accent,
-            contentColor = Color.White,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp),
-        ) { Icon(Icons.Filled.Add, "Add contact") }
+        WordButton("Open dialpad", Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 12.dp), filled = true, onClick = onOpenDialpad)
+        WordButton("+ Add contact", Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp), filled = true, onClick = onAddContact)
     }
 }
 

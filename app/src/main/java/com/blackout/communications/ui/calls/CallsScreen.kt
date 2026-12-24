@@ -1,5 +1,7 @@
 package com.blackout.communications.ui.calls
 
+import com.blackout.communications.ui.components.ScreenTitle
+import com.blackout.communications.ui.components.WordButton
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -110,22 +112,24 @@ fun CallsScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ScreenTitle("Calls", Modifier.weight(1f))
+                Box {
+                    WordButton("More") { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Change call settings") }, onClick = { menu = false; onOpenCallSettings() })
+                        DropdownMenuItem(text = { Text("View blocked numbers") }, onClick = { menu = false; onOpenBlocked() })
+                        DropdownMenuItem(text = { Text("Play recordings") }, onClick = { menu = false; onOpenRecordings() })
+                        DropdownMenuItem(text = { Text("Clear call history", color = AppColors.Missed) }, enabled = canRead, onClick = { menu = false; confirmClear = true })
+                    }
+                }
+            }
             SquareSearchBar(
                 query = query,
                 onQueryChange = { vm.query.value = it },
                 placeholder = "Search call history",
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-            ) {
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More options", tint = AppColors.SubText) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Call settings") }, onClick = { menu = false; onOpenCallSettings() })
-                        DropdownMenuItem(text = { Text("Blocked numbers") }, onClick = { menu = false; onOpenBlocked() })
-                        DropdownMenuItem(text = { Text("Recordings") }, onClick = { menu = false; onOpenRecordings() })
-                        DropdownMenuItem(text = { Text("Clear call history") }, enabled = canRead, onClick = { menu = false; confirmClear = true })
-                    }
-                }
-            }
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
 
             when {
                 !isDefault -> SetupCard(
@@ -155,13 +159,7 @@ fun CallsScreen(
             }
         }
 
-        FloatingActionButton(
-            onClick = onOpenDialpad,
-            shape = CircleShape,
-            containerColor = AppColors.Accent,
-            contentColor = Color.White,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp),
-        ) { Icon(Icons.Filled.Dialpad, "Open dialpad") }
+        WordButton("Open dialpad", Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), filled = true, onClick = onOpenDialpad)
     }
 
     if (confirmClear) {
@@ -198,7 +196,7 @@ fun CallList(
     onDelete: (Long) -> Unit,
 ) {
     val grouped = remember(entries) { entries.groupBy { dayLabel(it.date) } }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 8.dp, bottom = 100.dp)) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 80.dp)) {
         grouped.forEach { (day, list) ->
             item(key = "h-$day") {
                 Text(day, color = AppColors.SubText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
@@ -247,7 +245,7 @@ private fun CallRow(
     val country = Phone.country(e.number)
 
     Column {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Tap the picture to open the profile. The rest of the row does nothing.
             Avatar(
                 name = name,
@@ -262,22 +260,16 @@ private fun CallRow(
                 Text("${e.type.label} • $time$duration", color = if (e.type == CallType.Missed) AppColors.Missed else AppColors.SubText, fontSize = 13.sp)
                 if (country != null) Text(country, color = AppColors.SubText, fontSize = 12.sp)
             }
-            // Call-back phone in the call type's color. Missed calls get the red phone facing down.
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF18181B))
-                    .clickable(enabled = e.number.isNotBlank()) { Phone.call(context, e.number) }
-                    .semantics { contentDescription = "Call back $name" },
-                contentAlignment = Alignment.Center,
-            ) { Icon(if (e.type == CallType.Missed) Icons.Filled.CallEnd else Icons.Filled.Call, null, tint = color, modifier = Modifier.size(22.dp)) }
+            WordButton("Call", enabled = e.number.isNotBlank()) { Phone.call(context, e.number) }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More options for $name", tint = AppColors.SubText) }
+                WordButton("More") { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (e.number.isNotBlank()) {
-                        DropdownMenuItem(text = { Text("Message") }, onClick = { menu = false; onMessage(e.number) })
-                        if (e.contact == null) DropdownMenuItem(text = { Text("Add to contacts") }, onClick = { menu = false; onAddToContacts(e.number) })
-                        DropdownMenuItem(text = { Text("Block") }, onClick = { menu = false; confirmBlock = true })
+                        DropdownMenuItem(text = { Text("Send message") }, onClick = { menu = false; onMessage(e.number) })
+                        if (e.contact == null) DropdownMenuItem(text = { Text("Add contact") }, onClick = { menu = false; onAddToContacts(e.number) })
+                        DropdownMenuItem(text = { Text("Block number", color = AppColors.Missed) }, onClick = { menu = false; confirmBlock = true })
                     }
-                    DropdownMenuItem(text = { Text("Delete from history") }, onClick = { menu = false; onDelete(e.id) })
+                    DropdownMenuItem(text = { Text("Delete call", color = AppColors.Missed) }, onClick = { menu = false; onDelete(e.id) })
                 }
             }
         }

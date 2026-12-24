@@ -1,5 +1,6 @@
 package com.blackout.communications.ui.chats
 
+import com.blackout.communications.ui.components.WordButton
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.BitmapFactory
@@ -229,7 +230,7 @@ fun ConversationScreen(
         Column(Modifier.fillMaxSize().imePadding()) {
             // Header: back, picture, name, number, call, menu
             Row(Modifier.fillMaxWidth().background(AppColors.Background.copy(alpha = 0.92f)).padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to Chats") }
+                if (onBack != null) WordButton("← Back", Modifier.padding(start = 4.dp, end = 8.dp), onClick = onBack)
                 Avatar(
                     title, contact?.contact?.photoPath, 40.dp,
                     modifier = Modifier.padding(start = if (onBack == null) 12.dp else 0.dp).clip(CircleShape)
@@ -239,9 +240,9 @@ fun ConversationScreen(
                     Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (address != null && contact != null) Text(formatNumber(address), fontSize = 13.sp, color = AppColors.SubText)
                 }
-                if (address != null) IconButton(onClick = { Phone.call(context, address) }) { Icon(Icons.Outlined.Phone, "Call $title") }
+                if (address != null) WordButton("Call", Modifier.padding(end = 6.dp)) { Phone.call(context, address) }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More options") }
+                    WordButton("More", Modifier.padding(end = 4.dp)) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text("Wallpaper") }, onClick = { menu = false; pickWallpaper.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
                         if (flags.wallpapers.containsKey(threadId)) {
@@ -304,6 +305,8 @@ fun ConversationScreen(
                 }
             }
 
+            if (addresses.size == 1) QuickReplyPanel(text = text, onFill = { text = it })
+
             // Message bar
             if (addresses.size > 1) {
                 Text(
@@ -327,7 +330,7 @@ fun ConversationScreen(
                         Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(AppColors.Card).padding(horizontal = 16.dp, vertical = 11.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        if (text.isEmpty()) Text("Text message", color = AppColors.SubText, fontSize = 15.sp)
+                        if (text.isEmpty()) Text("Type a message", color = AppColors.SubText, fontSize = 15.sp)
                         BasicTextField(
                             value = text, onValueChange = { text = it },
                             textStyle = TextStyle(color = AppColors.Text, fontSize = 15.sp),
@@ -343,13 +346,7 @@ fun ConversationScreen(
                             .clickable(enabled = canSchedule, onClickLabel = "Schedule send") { scheduling = true },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Outlined.Schedule, "Schedule send", tint = if (canSchedule) AppColors.Accent else AppColors.SubText, modifier = Modifier.size(20.dp)) }
-                    Box(
-                        Modifier.size(44.dp).clip(CircleShape).background(if (canSend) AppColors.Accent else AppColors.Card)
-                            .clickable(enabled = canSend) {
-                                send(text)
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = Color.White, modifier = Modifier.size(20.dp)) }
+                    WordButton("Send", filled = canSend, enabled = canSend) { send(text) }
                 }
             }
         }

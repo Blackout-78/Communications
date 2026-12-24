@@ -1,5 +1,7 @@
 package com.blackout.communications.ui.chats
 
+import com.blackout.communications.ui.components.ScreenTitle
+import com.blackout.communications.ui.components.WordButton
 import android.os.Build
 import android.widget.Toast
 import com.blackout.communications.calls.Phone
@@ -114,32 +116,34 @@ fun ChatsScreen(
         onPauseOrDispose { }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         if (selecting) {
             val visible = rows.map { it.thread.id }
             val allPinned = rows.filter { it.thread.id in selected }.all { it.pinned }
             val allMuted = rows.filter { it.thread.id in selected }.all { it.muted }
-            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Filled.Close, "Cancel selection") }
-                Text("${selected.size} selected", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { selected = if (selected.containsAll(visible)) emptySet() else visible.toSet() }) {
-                    Icon(Icons.Outlined.SelectAll, if (selected.containsAll(visible)) "Unselect all" else "Select all")
+            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WordButton("Cancel") { selected = emptySet() }
+                    Text("${selected.size} selected", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
                 }
-                IconButton(onClick = {
-                    rows.filter { it.thread.id in selected && it.pinned == allPinned }.forEach { vm.togglePin(it.thread.id) }
-                    selected = emptySet()
-                }) { Icon(Icons.Outlined.PushPin, if (allPinned) "Unpin" else "Pin") }
-                IconButton(onClick = {
-                    rows.filter { it.thread.id in selected && it.muted == allMuted }.forEach { vm.toggleMute(it.thread.id) }
-                    selected = emptySet()
-                }) { Icon(Icons.Outlined.NotificationsOff, if (allMuted) "Unmute" else "Mute") }
-                IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.DeleteOutline, "Delete selected", tint = AppColors.Missed) }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WordButton(if (selected.containsAll(visible)) "Unselect all" else "Select all") {
+                        selected = if (selected.containsAll(visible)) emptySet() else visible.toSet()
+                    }
+                    WordButton(if (allPinned) "Unpin chat" else "Pin chat") {
+                        rows.filter { it.thread.id in selected && it.pinned == allPinned }.forEach { vm.togglePin(it.thread.id) }
+                        selected = emptySet()
+                    }
+                    WordButton(if (allMuted) "Unmute chat" else "Mute chat") {
+                        rows.filter { it.thread.id in selected && it.muted == allMuted }.forEach { vm.toggleMute(it.thread.id) }
+                        selected = emptySet()
+                    }
+                    WordButton("Delete chat", color = AppColors.Missed) { confirmDelete = true }
+                }
             }
         } else {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Chats", fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onNewMessage, enabled = ready) { Icon(Icons.Filled.Add, "New message", modifier = Modifier.size(26.dp)) }
-            }
+            ScreenTitle("Chats", Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp))
         }
 
         when {
@@ -191,10 +195,10 @@ fun ChatsScreen(
                 }
                 if (rows.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(if (group == null) "No messages yet.\nTap + to start one." else "No chats in $group.", color = AppColors.SubText, fontSize = 16.sp)
+                        Text(if (group == null) "No messages yet.\nTap New message to start." else "No chats in $group.", color = AppColors.SubText, fontSize = 16.sp)
                     }
                 } else {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 80.dp)) {
                         items(rows, key = { it.thread.id }) { r ->
                             val id = r.thread.id
                             val isSelected = id in selected
@@ -219,6 +223,11 @@ fun ChatsScreen(
                 }
             }
         }
+    }
+
+    if (!selecting && isDefault && ready) {
+        WordButton("+ New message", Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp), filled = true, onClick = onNewMessage)
+    }
     }
 
     if (confirmDelete) {

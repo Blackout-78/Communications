@@ -1,5 +1,8 @@
 package com.blackout.communications.ui.components
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -113,4 +116,32 @@ fun InfoCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     ) {
         Column { content() }
     }
+}
+
+/** A button that says what it does: the action word first, then the item. */
+@Composable
+fun WordButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+    color: Color? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val background = if (filled) AppColors.Accent else AppColors.Card
+    val ink = color ?: if (filled) AppColors.onColor(AppColors.Accent) else AppColors.Text
+    Box(
+        modifier.clip(RoundedCornerShape(22.dp)).background(background)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 44.dp).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (enabled) ink else AppColors.SubText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** The big title that says which screen you are on. */
+@Composable
+fun ScreenTitle(title: String, modifier: Modifier = Modifier) {
+    Text(title, color = AppColors.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = modifier)
 }

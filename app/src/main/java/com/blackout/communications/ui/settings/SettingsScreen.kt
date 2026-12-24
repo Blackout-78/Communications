@@ -136,30 +136,32 @@ fun SettingsScreen(
     // Five groups: the main list shows only these; tapping one opens its settings.
     var group by rememberSaveable { mutableStateOf<String?>(if (scrollToBackup) "Backup" else null) }
     LaunchedEffect(scrollToBackup) { if (scrollToBackup) group = "Backup" }
-    androidx.activity.compose.BackHandler(enabled = group != null) { group = null }
+    // Screens inside Look go back to Look; every other screen goes back to Settings.
+    val parent = if (group in LookScreens) "Look" else null
+    androidx.activity.compose.BackHandler(enabled = group != null) { group = parent }
     val scroll = rememberScrollState()
     LaunchedEffect(group) { scroll.scrollTo(0) }
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 12.dp)) {
         Row(Modifier.padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (group != null) IconButton(onClick = { group = null }) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to Settings")
+            if (group != null) IconButton(onClick = { group = parent }) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to ${parent ?: "Settings"}")
             }
             Text(group ?: "Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp))
         }
 
-        if (group == null) {
-            InfoCard {
-                SettingsGroups.forEachIndexed { i, (name, summary) ->
-                    if (i > 0) Divider()
-                    GroupRow(name, summary) { group = name }
-                }
-            }
+        if (group == null) SettingsGroups.forEach { (name, hint) -> ActionRow(name, hint) { group = name } }
+
+        if (group == "Look") {
+            ActionRow("Change theme", a.theme.label) { themeDialog = true }
+            ActionRow("Change colors", "All tabs or each tab") { group = "Colors" }
+            ActionRow("Change background", "Picture and dimming") { group = "Background" }
+            ActionRow("Change text size", a.textSize.label) { sizeDialog = true }
+            ActionRow("Change app icon", "Style and two colors") { group = "App icon" }
+            ActionRow("Choose start tab", a.startTab.label) { startDialog = true }
         }
 
         // ------------------------------------------------ Look
-        if (group == "Look") Section("Appearance") {
-            Row1("Theme", a.theme.label) { themeDialog = true }
-            Divider()
+        if (group == "Colors") Section("Colors") {
             CheckRow("Use same colors for all tabs", a.sameForAllTabs) { v -> update { it.copy(sameForAllTabs = v) } }
             if (!a.sameForAllTabs) {
                 Text("Editing colors for:", fontSize = 13.sp, color = AppColors.SubText, modifier = Modifier.padding(start = 16.dp, top = 6.dp))
@@ -180,7 +182,15 @@ fun SettingsScreen(
                 }
             }
             Divider()
-            Text("Background picture", fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, top = 12.dp))
+            Row(Modifier.fillMaxWidth().clickable {
+                update { it.copy(palette = Palette(), tabPalettes = emptyMap()) }
+                Toast.makeText(context, "Colors reset", Toast.LENGTH_SHORT).show()
+            }.heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Reset colors", color = AppColors.AccentInk, fontSize = 15.sp)
+            }
+        }
+
+        if (group == "Background") Section("Background picture") {
             RadioRow("One picture for the whole app", !a.picturePerTab) { update { it.copy(picturePerTab = false) } }
             RadioRow("A different picture for each tab", a.picturePerTab) { update { it.copy(picturePerTab = true) } }
             (if (a.picturePerTab) TabNames else listOf("all")).forEach { key ->
@@ -202,18 +212,9 @@ fun SettingsScreen(
                 colors = SliderDefaults.colors(thumbColor = AppColors.Accent, activeTrackColor = AppColors.Accent),
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-            Divider()
-            Row1("Text size", a.textSize.label) { sizeDialog = true }
-            Divider()
-            Row(Modifier.fillMaxWidth().clickable {
-                update { it.copy(palette = Palette(), tabPalettes = emptyMap()) }
-                Toast.makeText(context, "Colors reset", Toast.LENGTH_SHORT).show()
-            }.heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Reset to default colors", color = AppColors.AccentInk, fontSize = 15.sp)
-            }
         }
 
-        if (group == "Look") Section("App icon") {
+        if (group == "App icon") Section("App icon") {
             // Live preview of your icon, as it will look on the home screen.
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val preview = remember(a.iconStyle, a.iconColor, a.iconColor2) {
@@ -275,33 +276,14 @@ fun SettingsScreen(
             }
         }
 
-        // ------------------------------------------------ 3. General
-        if (group == "Look") Section("General") { Row1("Default tab on launch", a.startTab.label) { startDialog = true } }
-
-        // ------------------------------------------------ Privacy
-        if (group == "Privacy") Section("Screen") {
-            var guard by remember { mutableStateOf(ScreenGuard.isOn(context)) }
-            Row(Modifier.fillMaxWidth().clickable { guard = !guard; ScreenGuard.set(context, guard) }.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = guard, onCheckedChange = { guard = it; ScreenGuard.set(context, it) }, colors = CheckboxDefaults.colors(checkedColor = AppColors.Accent))
-                Column(Modifier.weight(1f)) {
-                    Text("Screen protection", fontSize = 15.sp)
-                    Text("Blanks the app in the recent apps list and blocks screenshots and screen recording", fontSize = 12.sp, color = AppColors.SubText)
-                }
-            }
+        if (group == "Calls") {
+            ActionRow("Set call options", "Unknown callers, recording", onClick = onOpenCallSettings)
+            ActionRow("Set speed dial", "Hold a number to call", onClick = onOpenSpeedDial)
+            ActionRow("Check calls", "Errors and blocked calls") { callCheckDialog = true }
         }
 
-        // ------------------------------------------------ 4. Calls
-        if (group == "Calls") Section("Calls") {
-            Row1("Call settings", null, "Unknown callers, decline with message, recording", onOpenCallSettings)
-            Divider()
-            Row1("Speed dial", null, "Hold a number on the dialpad to call", onOpenSpeedDial)
-            Divider()
-            Row1("Call check", null, "Recent calls, error codes, why a call was blocked") { callCheckDialog = true }
-        }
-
-        // ------------------------------------------------ 5. Chats
-        if (group == "Chats") Section("Chats") {
-            Row1("Pop-down banner", null, "Keep \"Pop on screen\" on for Messages so new texts drop down from the top") {
+        if (group == "Chats") {
+            ActionRow("Set pop-down banner", "New texts drop from top") {
                 val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     .putExtra(Settings.EXTRA_CHANNEL_ID, com.blackout.communications.chats.MessageNotifications.CHANNEL)
@@ -309,20 +291,20 @@ fun SettingsScreen(
                     runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
                 }
             }
-            Divider()
-            Row1("Message check", null, "Is everything set so texts reach you?") { checkDialog = true }
+            ActionRow("Check messages", "Will texts reach you?") { checkDialog = true }
         }
 
-        // ------------------------------------------------ 6. Blocked numbers
-        if (group == "Privacy") Section("Blocked numbers") { Row1("Blocked list", null, "Blocks both calls and texts", onOpenBlocked) }
+        if (group == "Privacy") {
+            var guard by remember { mutableStateOf(ScreenGuard.isOn(context)) }
+            ActionRow("Block screenshots", if (guard) "On" else "Off") { guard = !guard; ScreenGuard.set(context, guard) }
+            ActionRow("View blocked numbers", "Calls and texts", onClick = onOpenBlocked)
+        }
 
-        // ------------------------------------------------ 7. Backup
-        if (group == "Backup") Section("Backup") {
-            Row1("Backup folder", folderName ?: "Not chosen") { pickFolder.launch(null) }
-            Divider()
-            Row1(if (busy) "Working…" else "Back up now", null, "Contacts (.vcf), messages and call history") {
-                if (busy) return@Row1
-                if (Backup.folder(context) == null) { pickFolder.launch(null); return@Row1 }
+        if (group == "Backup") {
+            val last = if (lastBackup > 0) "Last backup: " + SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(lastBackup)) else "No backup yet"
+            ActionRow(if (busy) "Working…" else "Back up now", last) {
+                if (busy) return@ActionRow
+                if (Backup.folder(context) == null) { pickFolder.launch(null); return@ActionRow }
                 scope.launch {
                     busy = true
                     val r = Backup.exportAll(context)
@@ -335,25 +317,15 @@ fun SettingsScreen(
                     ).show()
                 }
             }
-            Divider()
-            Row1("Import from a backup file", null, "Adds only what's missing") { pickImport.launch(arrayOf("*/*")) }
-            Divider()
-            Text(
-                (if (lastBackup > 0) "Last backup: " + SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(lastBackup)) else "No backup yet") +
-                    ". You'll get a reminder every 2 weeks.",
-                fontSize = 13.sp, color = AppColors.SubText, modifier = Modifier.padding(16.dp),
-            )
+            ActionRow("Choose folder", folderName ?: "Where backups go") { pickFolder.launch(null) }
+            ActionRow("Import backup", "Adds only what is missing") { pickImport.launch(arrayOf("*/*")) }
+            Text("You'll get a reminder every 2 weeks.", fontSize = 13.sp, color = AppColors.SubText, modifier = Modifier.padding(16.dp))
         }
 
-        // ------------------------------------------------ 8. About
-        if (group == null) Section("About") {
-            Row1("Open GitHub Releases", null, "Opens in your browser") { com.blackout.communications.Version.openReleases(context) }
-            Divider()
-            Text(com.blackout.communications.Version.full, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp, top = 14.dp))
-            Text(
-                "This app has no internet permission. No data leaves your phone.",
-                fontSize = 14.sp, color = AppColors.SubText, modifier = Modifier.padding(16.dp),
-            )
+        if (group == "About") {
+            ActionRow("Open GitHub Releases", "Opens in your browser") { com.blackout.communications.Version.openReleases(context) }
+            ActionRow("No internet access", "Data stays on your phone", onClick = null)
+            Text(com.blackout.communications.Version.full, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
         }
         Spacer(Modifier.height(32.dp))
     }
@@ -422,23 +394,29 @@ private fun themeColor(slot: ColorSlot): Color = when (slot) {
 
 private fun Color.toArgbInt(): Int = android.graphics.Color.argb((alpha * 255).toInt(), (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
 
-/** The five Settings groups and what each holds. */
+/** The six Settings screens and the hint under each. */
 internal val SettingsGroups = listOf(
-    "Look" to "Theme, colors, pictures, text size, app icon, start tab",
-    "Calls" to "Call settings, speed dial, call check",
-    "Chats" to "Pop-down banner, message check",
-    "Privacy" to "Screen protection, blocked numbers",
-    "Backup" to "Backup folder, back up now, import, reminder",
+    "Look" to "Change how the app looks",
+    "Calls" to "Set up calling",
+    "Chats" to "Set up texting",
+    "Privacy" to "Protect your phone",
+    "Backup" to "Save and restore",
+    "About" to "Get updates",
 )
 
+private val LookScreens = setOf("Colors", "Background", "App icon")
+
+/** One settings row: what it does, with a short hint under it. */
 @Composable
-private fun GroupRow(name: String, summary: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Open $name", onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(summary, fontSize = 13.sp, color = AppColors.SubText)
+private fun ActionRow(label: String, hint: String, onClick: (() -> Unit)?) {
+    InfoCard(Modifier.padding(top = 6.dp)) {
+        Column(
+            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(hint, fontSize = 13.sp, color = AppColors.SubText)
         }
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = AppColors.SubText)
     }
 }
 

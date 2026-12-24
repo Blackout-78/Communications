@@ -112,6 +112,7 @@ fun ConversationScreen(
     onOpenProfile: (Long) -> Unit,
     initialText: String = "",
     initialAttachments: List<Uri> = emptyList(),
+    onDial: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as CommunicationsApp
@@ -273,6 +274,7 @@ fun ConversationScreen(
                             onImageClick = { viewing = it },
                             onVideoClick = { playing = it },
                             onMore = { messageMenu = item.m },
+                            onDial = onDial,
                             modifier = Modifier.combinedClickable(
                                 onClick = {
                                     if (item.m.status == ChatMessage.Status.Failed && !item.m.isMms && address != null) {
@@ -527,7 +529,7 @@ private fun dayLabel(time: Long): String {
 }
 
 @Composable
-private fun MessageBubble(m: ChatMessage, onRetry: () -> Unit, onImageClick: (Uri) -> Unit, onVideoClick: (Uri) -> Unit, onMore: () -> Unit, modifier: Modifier) {
+private fun MessageBubble(m: ChatMessage, onRetry: () -> Unit, onImageClick: (Uri) -> Unit, onVideoClick: (Uri) -> Unit, onMore: () -> Unit, onDial: (String) -> Unit, modifier: Modifier) {
     val mine = m.outgoing
     val hasMedia = m.images.isNotEmpty() || m.videos.isNotEmpty()
     val failed = m.status == ChatMessage.Status.Failed
@@ -560,6 +562,7 @@ private fun MessageBubble(m: ChatMessage, onRetry: () -> Unit, onImageClick: (Ur
                 modifier = Modifier.align(Alignment.End).padding(horizontal = if (hasMedia) 8.dp else 0.dp),
             )
         }
+        if (!mine) MessageActionButtons(m.body, onDial)
         // Plain status word under your own texts: Sending, Sent, Delivered, Failed.
         if (mine) {
             val label = statusLabel(m.status, time)

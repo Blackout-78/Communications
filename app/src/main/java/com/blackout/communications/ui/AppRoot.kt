@@ -249,6 +249,8 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
                     onOpenProfile = { stack.add(Screen.Profile(it)) },
                     initialText = top.text,
                     initialAttachments = top.shared,
+                    // The dialer opens on top of the chat, so Back returns here.
+                    onDial = { stack.add(Screen.Dialpad(it)) },
                 )
                 Screen.Search -> com.blackout.communications.ui.search.SearchScreen(
                     chatsVm = chatsVm,

@@ -43,26 +43,31 @@ import com.blackout.communications.chats.QuickReplies
 import com.blackout.communications.ui.components.WordButton
 import com.blackout.communications.ui.theme.AppColors
 
-/**
- * One "Quick Response" button above the message box; the replies stay hidden until you tap it.
- * Gone once you type your own words, so a reply can never write over them.
- */
+/** True while the box is empty or still holds a quick reply, so a reply can never write over your own words. */
+private fun boxIsFree(text: String, replies: List<String>) =
+    text.isBlank() || text in replies || replies.any { r -> QuickReplies.asksTime(r) && QuickReplies.times.any { QuickReplies.withTime(r, it) == text } }
+
+/** The "Quick Response" button, in the row under the message bar. It opens [QuickReplyPanel]. */
 @Composable
-fun QuickReplyPanel(text: String, onFill: (String) -> Unit) {
+fun QuickReplyButton(text: String, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val replies = remember { QuickReplies.decode(context.getSharedPreferences("quick_replies", Context.MODE_PRIVATE).getString("list", null)) }
+    if (boxIsFree(text, replies)) WordButton("Quick Response", icon = Icons.AutoMirrored.Outlined.Chat, onClick = onClick)
+}
+
+/** The replies, shown above the message bar only after the button is tapped. */
+@Composable
+fun QuickReplyPanel(text: String, open: Boolean, onClose: () -> Unit, onFill: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("quick_replies", Context.MODE_PRIVATE) }
     var replies by remember { mutableStateOf(QuickReplies.decode(prefs.getString("list", null))) }
     var timeFor by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf(false) }
-    var open by remember { mutableStateOf(false) }
 
-    fun close() { open = false; timeFor = null }
+    fun close() { onClose(); timeFor = null }
     fun fill(words: String) { onFill(words); close() }
-    val free = text.isBlank() || text in replies || replies.any { r -> QuickReplies.asksTime(r) && QuickReplies.times.any { QuickReplies.withTime(r, it) == text } }
 
-    if (free && !open) {
-        WordButton("Quick Response", Modifier.padding(horizontal = 12.dp, vertical = 4.dp), icon = Icons.AutoMirrored.Outlined.Chat) { open = true }
-    } else if (free) {
+    if (open && boxIsFree(text, replies)) {
         BackHandler { close() }
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),

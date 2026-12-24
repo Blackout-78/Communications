@@ -312,7 +312,8 @@ fun ConversationScreen(
                 }
             }
 
-            if (addresses.size == 1) QuickReplyPanel(text = text, onFill = { text = it })
+            var quickOpen by remember { mutableStateOf(false) }
+            if (addresses.size == 1) QuickReplyPanel(text = text, open = quickOpen, onClose = { quickOpen = false }, onFill = { text = it })
 
             // Message bar
             if (addresses.size > 1) {
@@ -323,7 +324,7 @@ fun ConversationScreen(
             } else {
                 // Words under Schedule and Send; Settings > Chats can hide them.
                 val labels = remember { context.getSharedPreferences("chat_look", android.content.Context.MODE_PRIVATE).getBoolean("button_labels", true) }
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (labels) 2.dp else 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BarButton(
                         Icons.Outlined.AttachFile, "Attach pictures",
                         onClick = {
@@ -352,8 +353,13 @@ fun ConversationScreen(
                     BarButton(Icons.Outlined.Schedule, "Schedule send", enabled = canSchedule) { scheduling = true }
                     BarButton(Icons.AutoMirrored.Filled.Send, "Send", lit = canSend, enabled = canSend) { send(text) }
                 }
-                if (labels) Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    listOf("Schedule", "Send").forEach { word ->
+                // Lower row: Quick Response on the left, the labels under their buttons on the right.
+                // It keeps its height, so the message bar doesn't jump when you start typing.
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f).padding(top = 4.dp)) {
+                        if (addresses.size == 1 && !quickOpen) QuickReplyButton(text) { quickOpen = true }
+                    }
+                    if (labels) listOf("Schedule", "Send").forEach { word ->
                         Text(word, color = AppColors.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, softWrap = false, modifier = Modifier.width(48.dp).wrapContentWidth(unbounded = true))
                     }
                 }

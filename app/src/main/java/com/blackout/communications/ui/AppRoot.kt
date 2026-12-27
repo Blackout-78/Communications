@@ -249,6 +249,7 @@ fun AppRoot(request: LaunchRequest?, onRequestHandled: () -> Unit) {
                     onOpenProfile = { stack.add(Screen.Profile(it)) },
                     initialText = top.text,
                     initialAttachments = top.shared,
+                    onOpenChat = { pop(); openConversation(it) },
                     // The Call button under a text places the call.
                     onDial = { com.blackout.communications.calls.Phone.call(context, it) },
                 )

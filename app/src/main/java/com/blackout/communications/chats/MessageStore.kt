@@ -177,9 +177,10 @@ object MessageStore {
             val texts = HashMap<Long, MutableList<String>>()
             val images = HashMap<Long, MutableList<Uri>>()
             val videos = HashMap<Long, MutableList<Uri>>()
+            val files = HashMap<Long, MutableList<String>>()
             runCatching {
                 cr.query(
-                    MMS_PART, arrayOf("_id", "mid", "ct", "text"),
+                    MMS_PART, arrayOf("_id", "mid", "ct", "text", "cl"),
                     "mid IN (${mms.joinToString(",") { it.first.toString() }})", null, "seq ASC",
                 )?.use { c ->
                     while (c.moveToNext()) {
@@ -189,6 +190,7 @@ object MessageStore {
                             ct == "text/plain" -> c.getString(3)?.let { texts.getOrPut(mid) { mutableListOf() } += it }
                             ct.startsWith("image/") -> images.getOrPut(mid) { mutableListOf() } += Uri.parse("content://mms/part/${c.getLong(0)}")
                             ct.startsWith("video/") -> videos.getOrPut(mid) { mutableListOf() } += Uri.parse("content://mms/part/${c.getLong(0)}")
+                            ct != "application/smil" -> files.getOrPut(mid) { mutableListOf() } += c.getString(4) ?: "attachment"
                         }
                     }
                 }
@@ -203,7 +205,7 @@ object MessageStore {
                     else -> ChatMessage.Status.Sent
                 }
                 out += ChatMessage(
-                    id, true, box != Telephony.Mms.MESSAGE_BOX_INBOX, texts[id].orEmpty().joinToString("\n"), date * 1000, status,
+                    id, true, box != Telephony.Mms.MESSAGE_BOX_INBOX, bodyWithFiles(files[id].orEmpty(), texts[id].orEmpty().joinToString("\n")), date * 1000, status,
                     images[id].orEmpty(), if (group && box == Telephony.Mms.MESSAGE_BOX_INBOX) mmsSender(context, id) else null,
                     videos[id].orEmpty(),
                 )

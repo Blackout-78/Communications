@@ -83,12 +83,27 @@ object Messenger {
         }
     }
 
-    /** Sends a picture message (pictures plus optional text) to one person. */
-    fun sendPictures(context: Context, address: String, text: String, images: List<Uri>, threadId: Long? = null) {
+    /** The most your carrier accepts in one picture message, less room for the headers. */
+    fun maxMessageBytes(context: Context): Long {
+        val max = runCatching { smsManager(context).carrierConfigValues.getInt(SmsManager.MMS_CONFIG_MAX_MESSAGE_SIZE) }.getOrDefault(0)
+        return (if (max > 0) max else 1_000_000) - 4_000L
+    }
+
+    /** Sends a picture message (pictures and files, plus optional text) to one person. */
+    fun sendPictures(context: Context, address: String, text: String, images: List<Uri>, threadId: Long? = null, files: List<Attachment> = emptyList()) {
         val app = context.applicationContext
         scope.launch {
             val parts = ArrayList<Pdu.Part>()
             images.forEachIndexed { i, uri -> compress(app, uri)?.let { parts += Pdu.Part("image/jpeg", it, name = "image$i.jpg") } }
+            for (f in files) {
+                val bytes = runCatching { app.contentResolver.openInputStream(f.uri)?.use { it.readBytes() } }.getOrNull()
+                if (bytes == null) {
+                    // Never send a message with something missing.
+                    launch(Dispatchers.Main) { Toast.makeText(app, "Couldn't read ${f.name}. Nothing was sent.", Toast.LENGTH_LONG).show() }
+                    return@launch
+                }
+                parts += Pdu.Part(f.mime, bytes, name = f.name)
+            }
             if (text.isNotBlank()) parts += Pdu.Part("text/plain", text.toByteArray(Charsets.UTF_8), name = "text.txt")
             if (parts.isEmpty()) return@launch
             val thread = threadId ?: MessageStore.threadId(app, address)

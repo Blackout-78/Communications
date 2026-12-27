@@ -92,6 +92,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blackout.communications.CommunicationsApp
 import com.blackout.communications.calls.BlockedNumbers
 import com.blackout.communications.calls.Phone
+import com.blackout.communications.chats.Attachment
+import com.blackout.communications.chats.bodyWithFiles
 import com.blackout.communications.chats.ChatCache
 import com.blackout.communications.chats.ChatMessage
 import com.blackout.communications.chats.ChatsState
@@ -121,6 +123,7 @@ fun ConversationScreen(
     initialText: String = "",
     initialAttachments: List<Uri> = emptyList(),
     onDial: (String) -> Unit = {},
+    onOpenChat: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as CommunicationsApp
@@ -209,14 +212,27 @@ fun ConversationScreen(
         }
     }
 
-    val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
-        attachments.addAll(uris.take(5 - attachments.size))
-    }
-    val pickFromApp = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val data = result.data ?: return@rememberLauncherForActivityResult
-        val clip = data.clipData
-        val uris = if (clip != null) (0 until clip.itemCount).map { clip.getItemAt(it).uri } else listOfNotNull(data.data)
-        attachments.addAll(uris.take(5 - attachments.size))
+    var attachStep by remember { mutableStateOf(AttachStep.Closed) }
+    var picked by remember { mutableStateOf(emptyList<Attachment>()) }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    fun sendPicked(to: String) {
+        val here = address != null && Phone.matchKey(to) == Phone.matchKey(address)
+        val images = picked.filter { it.isImage }.map { it.uri }
+        val files = picked.filterNot { it.isImage }
+        // Words you typed belong to this chat; they never go to someone else.
+        val words = if (here) text.trim() else ""
+        if (here) {
+            pending += ChatMessage(
+                id = -System.nanoTime(), isMms = true, outgoing = true, body = bodyWithFiles(files.map { it.name }, words),
+                date = System.currentTimeMillis(), status = ChatMessage.Status.Sending, images = images, from = null,
+            )
+            text = ""
+        }
+        Messenger.sendPictures(context, to, words, images, if (here) threadId else null, files)
+        picked = emptyList()
+        attachStep = AttachStep.Closed
+        if (!here) onOpenChat(to)
     }
     val pickWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch { app.chatPrefs.setWallpaper(threadId, uri) }
@@ -313,6 +329,7 @@ fun ConversationScreen(
             }
 
             var quickOpen by remember { mutableStateOf(false) }
+            if (attachStep == AttachStep.Panel) AttachPanel(picked, { picked = it }) { attachStep = it }
             if (addresses.size == 1) QuickReplyPanel(text = text, open = quickOpen, onClose = { quickOpen = false }, onFill = { text = it })
 
             // Message bar
@@ -325,16 +342,14 @@ fun ConversationScreen(
                 // Words under Schedule and Send; Settings > Chats can hide them.
                 val labels = remember { context.getSharedPreferences("chat_look", android.content.Context.MODE_PRIVATE).getBoolean("button_labels", true) }
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BarButton(
-                        Icons.Outlined.AttachFile, "Attach pictures",
-                        onClick = {
-                                // Ask the phone's picture apps (your Gallery included); fall back to the built-in picker.
-                                val pick = android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
-                                    .setType("image/*").putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true)
-                                if (pick.resolveActivity(context.packageManager) != null) pickFromApp.launch(pick)
-                                else pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
-                    )
+                    val open = attachStep != AttachStep.Closed
+                    BarButton(if (open) Icons.Filled.Close else Icons.Outlined.AttachFile, if (open) "Close attach" else "Attach", lit = open) {
+                        if (open) attachStep = AttachStep.Closed
+                        else {
+                            keyboard?.hide(); focus.clearFocus(); quickOpen = false
+                            picked = emptyList(); attachStep = AttachStep.Panel
+                        }
+                    }
                     Box(
                         Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(AppColors.Card).padding(horizontal = 16.dp, vertical = 12.dp),
                         contentAlignment = Alignment.CenterStart,
@@ -357,13 +372,21 @@ fun ConversationScreen(
                 // It keeps its height, so the message bar doesn't jump when you start typing.
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f).padding(top = 4.dp)) {
-                        if (addresses.size == 1 && !quickOpen) QuickReplyButton(text) { quickOpen = true }
+                        if (addresses.size == 1 && !quickOpen) QuickReplyButton(text) { attachStep = AttachStep.Closed; quickOpen = true }
                     }
                     if (labels) listOf("Schedule", "Send").forEach { word ->
                         Text(word, color = AppColors.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, softWrap = false, modifier = Modifier.width(48.dp).wrapContentWidth(unbounded = true))
                     }
                 }
             }
+        }
+        when (attachStep) {
+            AttachStep.Files -> PickFilesScreen(picked, { picked = it }) { attachStep = it }
+            AttachStep.Albums -> PickAlbumScreen(picked, { picked = it }) { attachStep = it }
+            AttachStep.SendTo -> address?.let {
+                SendToScreen(title, it, contact?.contact?.photoPath, picked, onBack = { attachStep = AttachStep.Panel }, onSend = ::sendPicked)
+            }
+            else -> {}
         }
     }
 

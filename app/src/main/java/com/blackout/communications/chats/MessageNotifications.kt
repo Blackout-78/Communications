@@ -94,7 +94,8 @@ object MessageNotifications {
                 Intent(app, MainActivity::class.java)
             }
             val id = threadId?.toInt() ?: address.hashCode()
-            val n = NotificationCompat.Builder(app, CHANNEL)
+            val code = popUpCode(listOf(BannerLine(body, 0, mine = false)))
+            val builder = NotificationCompat.Builder(app, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_message)
                 .setContentTitle(title)
                 .setContentText(body.ifBlank { "Photo" })
@@ -106,8 +107,9 @@ object MessageNotifications {
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(app, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-                .build()
-            NotificationManagerCompat.from(app).notify(id, n)
+                .setAllowSystemGeneratedContextualActions(code == null)
+            code?.let { builder.addAction(copyCodeAction(app, id, threadId ?: -1, it)) }
+            NotificationManagerCompat.from(app).notify(id, builder.build())
         }
     }
 
@@ -203,17 +205,7 @@ object MessageNotifications {
         // A text with a code gets "Copy 123456". Android shows three buttons, so it takes "Open chat"'s
         // place; tapping the pop-up still opens the chat.
         val code = popUpCode(lines)
-        val copyCode = code?.let {
-            NotificationCompat.Action.Builder(
-                0, "Copy $it",
-                PendingIntent.getBroadcast(
-                    app, threadId.toInt() + 2_000_000,
-                    Intent(app, MessageActionReceiver::class.java).setAction(MessageActionReceiver.COPY_CODE)
-                        .putExtra(EXTRA_THREAD, threadId).putExtra(MessageActionReceiver.EXTRA_CODE, it),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                ),
-            ).setShowsUserInterface(false).build()
-        }
+        val copyCode = code?.let { copyCodeAction(app, threadId.toInt(), threadId, it) }
 
         val builder = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_message)
@@ -241,6 +233,18 @@ object MessageNotifications {
         }
         return true
     }
+
+    /** The pop-up's "Copy 123456" button. */
+    private fun copyCodeAction(context: Context, id: Int, threadId: Long, code: String) =
+        NotificationCompat.Action.Builder(
+            0, "Copy $code",
+            PendingIntent.getBroadcast(
+                context, id + 2_000_000,
+                Intent(context, MessageActionReceiver::class.java).setAction(MessageActionReceiver.COPY_CODE)
+                    .putExtra(EXTRA_THREAD, threadId).putExtra(MessageActionReceiver.EXTRA_CODE, code),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        ).setShowsUserInterface(false).build()
 
     fun cancel(context: Context, threadId: Long) = NotificationManagerCompat.from(context).cancel(threadId.toInt())
 
@@ -290,7 +294,7 @@ object MessageNotifications {
 class MessageActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val threadId = intent.getLongExtra(MessageNotifications.EXTRA_THREAD, -1)
-        if (threadId < 0) return
+        if (threadId < 0 && intent.action != COPY_CODE) return
         when (intent.action) {
             REPLY -> {
                 val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(MessageNotifications.KEY_REPLY)?.toString()

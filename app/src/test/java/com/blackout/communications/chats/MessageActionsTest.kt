@@ -47,4 +47,10 @@ class MessageActionsTest {
         "Code 339277. Questions? 800-555-0123 or example.com",
         Code("339277"), Number("800-555-0123"), Link("example.com"),
     )
+
+    @Test fun bankPopUpHasItsCode() {
+        val text = "Mountain America: DO NOT SHARE this code. Enter 123456 online or in the mobile app. " +
+            "If you did not submit this request, call 1-800-555-0123."
+        assertEquals("123456", popUpCode(listOf(BannerLine(text, 0, mine = false))))
+    }
 }

@@ -174,13 +174,29 @@ private fun Thumb(uri: Uri, modifier: Modifier) {
 }
 
 @Composable
-private fun PictureTile(uri: Uri, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+private fun PictureTile(uri: Uri, selected: Boolean, modifier: Modifier, corner: Int = 12, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(corner.dp)
     Box(
         modifier.aspectRatio(1f).clip(shape).then(if (selected) Modifier.border(4.dp, AppColors.Accent, shape) else Modifier)
             .clickable(onClick = onClick),
     ) {
         Thumb(uri, Modifier.fillMaxSize())
+        if (selected) Icon(Icons.Filled.CheckCircle, "Selected", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+    }
+}
+
+/** A file with no picture of its own: its type and name. */
+@Composable
+private fun FileTile(file: Attachment, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier.aspectRatio(1f).clip(shape).background(AppColors.Card)
+            .then(if (selected) Modifier.border(4.dp, AppColors.Accent, shape) else Modifier).clickable(onClick = onClick),
+    ) {
+        Column(Modifier.align(Alignment.Center).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(file.name.substringAfterLast('.', "file").uppercase().take(4), fontSize = 16.sp)
+            Text(file.name, fontSize = 11.sp, color = AppColors.SubText, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         if (selected) Icon(Icons.Filled.CheckCircle, "Selected", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
     }
 }
@@ -257,19 +273,14 @@ fun PickFilesScreen(picked: List<Attachment>, onPicked: (List<Attachment>) -> Un
                 else askOld.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
             }
         } else if (files?.isEmpty() == true) Text("No files found.", color = AppColors.SubText, modifier = Modifier.padding(16.dp))
-        LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyVerticalGrid(
+            GridCells.Fixed(4), Modifier.weight(1f).padding(horizontal = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             items(files.orEmpty(), key = { it.uri.toString() }) { f ->
                 val on = picked.any { it.uri == f.uri }
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(AppColors.Card).clickable { onPicked(picked.toggle(f)) }.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                        Text(f.name, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(sizeLabel(f.size), fontSize = 12.sp, color = AppColors.SubText)
-                    }
-                    Icon(if (on) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked, if (on) "Selected" else "Not selected", tint = AppColors.Text)
-                }
+                if (f.isImage || f.mime.startsWith("video/")) PictureTile(f.uri, on, Modifier, corner = 10) { onPicked(picked.toggle(f)) }
+                else FileTile(f, on) { onPicked(picked.toggle(f)) }
             }
         }
         if (picked.isNotEmpty()) WordButton(chooseLabel(picked.size, "file"), Modifier.fillMaxWidth().padding(12.dp), filled = true) { onStep(AttachStep.SendTo) }
@@ -294,8 +305,8 @@ fun PickAlbumScreen(picked: List<Attachment>, onPicked: (List<Attachment>) -> Un
         ScreenHeader(inside.firstOrNull()?.album ?: "Pick album") { back() }
         if (!allowed) AllowPictures { asked++ }
         LazyVerticalGrid(
-            GridCells.Fixed(if (open == null) 2 else 3), Modifier.weight(1f).padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            GridCells.Fixed(if (open == null) 2 else 4), Modifier.weight(1f).padding(horizontal = if (open == null) 12.dp else 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (open == null) 8.dp else 4.dp), verticalArrangement = Arrangement.spacedBy(if (open == null) 8.dp else 4.dp),
         ) {
             if (open == null) items(albums, key = { it.first().albumId }) { album ->
                 Column(Modifier.clickable { open = album.first().albumId }) {
@@ -303,7 +314,7 @@ fun PickAlbumScreen(picked: List<Attachment>, onPicked: (List<Attachment>) -> Un
                     Text(album.first().album, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else items(inside, key = { it.item.uri.toString() }) { p ->
-                PictureTile(p.item.uri, picked.any { it.uri == p.item.uri }, Modifier) { onPicked(picked.toggle(p.item)) }
+                PictureTile(p.item.uri, picked.any { it.uri == p.item.uri }, Modifier, corner = 10) { onPicked(picked.toggle(p.item)) }
             }
         }
         if (open == null) Text("Tap album to see its pictures", color = AppColors.SubText, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(8.dp))
